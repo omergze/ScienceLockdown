@@ -1,6 +1,7 @@
 import type { PuzzleDef, ClueDef } from './types';
 
 export const FINAL_CLUES: ClueDef[] = [
+  { id: 'h_c_log', lab: 'final', style: 'screen', title: 'Güvenlik Görevlisi Günlüğü', text: '03.41 — Çekirdek soğutma sisteminde basınç dalgalanması.\n03.44 — Otomatik kilitlenme devreye girdi. Tüm bölüm kapıları mühürlendi.\n03.47 — Kontrol Odası kapısı yalnızca dört bölümün erişim kartıyla açılır: Matematik (mavi), Fizik (sarı), Biyoloji (yeşil), Kimya (mor).\nHer bölümde istasyonlar sırayla çalışır: bir bulmacayı çözünce çıkan parça, sıradaki istasyonu etkinleştirir. Notları ve posterleri okuyun; çözümler orada.' },
   { id: 'f_c_log', lab: 'final', style: 'screen', title: 'Reaktör Günlüğü', text: 'Çekirdek soğutma sistemi dört bağımsız güvenlik protokolüyle kilitli. Her protokol bir rakam üretir. Dört rakam sırayla birleştirilince ana kapının kodunu oluşturur. Protokoller: Matematik–Fizik, Biyoloji–Kimya, Fizik–Kimya, Matematik–Biyoloji.' },
 ];
 
@@ -91,3 +92,4 @@ export const FINAL_PUZZLES: PuzzleDef[] = [
     data: { code: FINAL_CODE, digitLabels: ['P1', 'P2', 'P3', 'P4'], panelTitle: 'ANA KAPI KİLİDİ' },
   },
 ];
+
