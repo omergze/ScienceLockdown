@@ -43,6 +43,7 @@ export class Game {
   private menuT = 0;
   private saveAcc = 0;
   private cineT = 0;
+  private cineStartMs = 0;
   private lastPauseAt = 0;
   private warned = new Set<number>();
   private lastTickSec = -1;
@@ -688,6 +689,7 @@ export class Game {
     this.audio.play('door');
     this.setState('cinematic');
     this.cineT = 0;
+    this.cineStartMs = performance.now();
     this.player.frozen = true;
     this.ui.flashScreen('#ffffff');
     ENDING_LINES.forEach((t, i) => setTimeout(() => (this.state === 'cinematic' || this.state === 'playing') && this.ui.toast(t, 'ok', 5000), 300 + i * 1800));
@@ -704,7 +706,8 @@ export class Game {
     // kamerayı uygula (frozen iken update çalışmaz)
     this.gfx.camera.rotation.set(p.pitch, p.yaw, 0, 'YXZ');
     p.frozen = true;
-    if (this.cineT > 5.2) {
+    // yavaş cihazlarda kare süresi sınırlandığı için gerçek süre de dikkate alınır
+    if (this.cineT > 5.2 || performance.now() - this.cineStartMs > 7000) {
       p.frozen = false;
       this.setState('playing');
       if (!this.touchActive) this.input.requestLock();

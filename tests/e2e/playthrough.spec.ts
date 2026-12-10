@@ -56,12 +56,19 @@ test('tam oyun: 4 laboratuvar, kartlar, final protokolleri, kaçış ve sonuç e
     await waitState(page, 'puzzle');
     await page.screenshot({ path: `docs/screenshots/puzzles/${id}.png` });
     await SOLVERS[id](page);
-    await finishPuzzle(page);
-    expect((await progress(page)).stats[id].done).toBe(true);
+    if (id === 'f5') {
+      // son bulmaca kinematiği başlatır
+      await expect(page.getByTestId('pz-done')).toBeVisible();
+      await page.getByTestId('pz-continue').click();
+      await waitState(page, 'cinematic');
+      expect((await progress(page)).stats[id].done).toBe(true);
+    } else {
+      await finishPuzzle(page);
+      expect((await progress(page)).stats[id].done).toBe(true);
+    }
   }
   expect((await progress(page)).finalOpen).toBe(true);
   // kinematik: kapı açılır, ışıklar normale döner
-  await waitState(page, 'cinematic').catch(() => undefined);
   await page.waitForTimeout(3500);
   await page.screenshot({ path: 'docs/screenshots/07-control-room-open.png' });
   await waitState(page, 'playing');
@@ -75,7 +82,8 @@ test('tam oyun: 4 laboratuvar, kartlar, final protokolleri, kaçış ve sonuç e
   await page.keyboard.up('ShiftLeft');
   await page.keyboard.up('KeyW');
   await page.screenshot({ path: 'docs/screenshots/08-ending.png' });
-  for (let i = 0; i < 4; i++) await page.keyboard.press('Space');
+  // her Boşluk bir satır ilerletir; son satırdan sonra sonuç ekranı gelir
+  for (let i = 0; i < 12 && (await page.getByTestId('results-panel').count()) === 0; i++) await page.keyboard.press('Space');
   await expect(page.getByTestId('results-panel')).toBeVisible();
   await page.screenshot({ path: 'docs/screenshots/09-results.png' });
   await expect(page.getByTestId('stars')).toBeVisible();

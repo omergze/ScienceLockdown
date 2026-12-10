@@ -132,7 +132,7 @@ export const CHEMISTRY_PUZZLES: PuzzleDef[] = [
     title: 'Orbital Diyagramı Panosu',
     topic: 'Orbital doldurma kuralları',
     outcome: 'Aufbau ilkesi, Hund kuralı ve Pauli ilkesine göre orbital diyagramı çizer.',
-    objective: 'Elektron oklarını (↑ ↓) orbital kutularına sürükleyin; kurallara uygun olarak tüm elektronları yerleştirin.',
+    objective: 'Elektron oklarını (↑ ↓) orbital kutularına koyun; kurallara uygun olarak tüm elektronları yerleştirin.',
     stationName: 'Orbital Panosu',
     requiresItem: 'item_shell_module',
     grantsItem: 'item_orbital_chip',

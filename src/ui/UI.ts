@@ -473,7 +473,7 @@ export class UI {
       opts.title ?? (r.escaped ? 'Tesisten Kaçtınız! 🎉' : 'Sonuçlar'),
       [
         stars,
-        h('div', { class: 'res-grid', 'data-testid': 'results' }, this.stat('Süre', r.timeText), this.stat('Toplam Puan', `${r.score}`, `maks. ${r.maxScore}`), this.stat('Çözülen', `${r.solved}/${r.totalPuzzles}`), this.stat('Yanlış Deneme', String(r.wrong)), this.stat('İpucu', String(r.hints)), r.mode === 'escape' && r.escaped ? this.stat('Süre Bonusu', `+${r.timeBonus}`) : this.stat('Mod', r.mode === 'escape' ? 'Kaçış' : 'Öğrenme')),
+        h('div', { class: 'res-grid', 'data-testid': 'results' }, this.stat('Süre', r.timeText), this.stat('Toplam Puan', `${r.score}`, r.mode === 'escape' ? `maks. ${r.maxScore} + süre bonusu` : `maks. ${r.maxScore}`), this.stat('Çözülen', `${r.solved}/${r.totalPuzzles}`), this.stat('Yanlış Deneme', String(r.wrong)), this.stat('İpucu', String(r.hints)), r.mode === 'escape' && r.escaped ? this.stat('Süre Bonusu', `+${r.timeBonus}`) : this.stat('Mod', r.mode === 'escape' ? 'Kaçış' : 'Öğrenme')),
         h('h4', null, 'Bölüm Performansı'),
         h('div', { class: 'perf', 'data-testid': 'perf' }, ...rows),
         review,
