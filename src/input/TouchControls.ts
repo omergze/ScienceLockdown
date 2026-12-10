@@ -1,11 +1,15 @@
 import type { InputManager } from './InputManager';
 import { h } from '../ui/dom';
+import { PointerGesture } from './gesture';
 
 export interface TouchCallbacks {
   onInteract: () => void;
   onInventory: () => void;
   onHint: () => void;
   onPause: () => void;
+  onCrouch: () => void;
+  /** Bakış alanında sürüklemeden dokunma. */
+  onTap: (x: number, y: number) => void;
 }
 
 /** Sanal joystick, sürükleyerek bakma ve bağlamsal düğmeler. */
@@ -19,6 +23,7 @@ export class TouchControls {
   private joyCenter = { x: 0, y: 0 };
   private lastLook = { x: 0, y: 0 };
   private radius = 56;
+  private tapGesture = new PointerGesture(12, 450);
 
   constructor(parent: HTMLElement, private input: InputManager, cb: TouchCallbacks) {
     this.knob = h('div', { class: 'tc-knob' });
@@ -29,7 +34,8 @@ export class TouchControls {
     const hint = h('button', { class: 'tc-btn tc-small', 'data-testid': 'touch-hint', type: 'button', 'aria-label': 'İpucu' }, '?');
     const pause = h('button', { class: 'tc-btn tc-small tc-pause', 'data-testid': 'touch-pause', type: 'button', 'aria-label': 'Duraklat' }, 'II');
     const sprint = h('button', { class: 'tc-btn tc-small tc-sprint', 'data-testid': 'touch-sprint', type: 'button', 'aria-label': 'Koş' }, '»');
-    this.root = h('div', { class: 'touch-controls hidden', 'data-testid': 'touch-controls' }, lookZone, this.stick, this.interactBtn, h('div', { class: 'tc-stack' }, inv, hint), pause, sprint);
+    const crouch = h('button', { class: 'tc-btn tc-small tc-crouch', 'data-testid': 'touch-crouch', type: 'button', 'aria-label': 'Çömel' }, '▼');
+    this.root = h('div', { class: 'touch-controls hidden', 'data-testid': 'touch-controls' }, lookZone, this.stick, this.interactBtn, h('div', { class: 'tc-stack' }, inv, hint), pause, sprint, crouch);
     parent.appendChild(this.root);
 
     const tap = (el: HTMLElement, fn: () => void) =>
@@ -42,6 +48,10 @@ export class TouchControls {
     tap(inv, cb.onInventory);
     tap(hint, cb.onHint);
     tap(pause, cb.onPause);
+    tap(crouch, () => {
+      cb.onCrouch();
+      crouch.classList.toggle('on');
+    });
     sprint.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -77,14 +87,19 @@ export class TouchControls {
       this.lookId = e.pointerId;
       lookZone.setPointerCapture(e.pointerId);
       this.lastLook = { x: e.clientX, y: e.clientY };
+      this.tapGesture.down(e.clientX, e.clientY, performance.now());
     });
     lookZone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.lookId) return;
+      this.tapGesture.move(e.clientX, e.clientY);
       this.input.addLook((e.clientX - this.lastLook.x) * 1.6, (e.clientY - this.lastLook.y) * 1.6);
       this.lastLook = { x: e.clientX, y: e.clientY };
     });
     const endLook = (e: PointerEvent) => {
-      if (e.pointerId === this.lookId) this.lookId = null;
+      if (e.pointerId !== this.lookId) return;
+      this.lookId = null;
+      if (e.type === 'pointerup' && this.tapGesture.up(performance.now()) === 'click') cb.onTap(e.clientX, e.clientY);
+      else this.tapGesture.cancel();
     };
     lookZone.addEventListener('pointerup', endLook);
     lookZone.addEventListener('pointercancel', endLook);

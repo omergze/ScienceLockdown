@@ -1,7 +1,7 @@
 import { ALL_PUZZLES, LAB_PUZZLES } from '../content';
-import { LAB_META, LAB_ORDER, type LabId } from '../core/types';
+import { LAB_META, LAB_ORDER, type GameMode, type LabId } from '../core/types';
 import { fmtTime } from '../core/math';
-import { ESCAPE_SECONDS, FINAL_BONUS, POINTS_PER_PUZZLE, performancePercent, starRating, timeBonus, type PuzzleStat } from '../puzzles/logic/scoring';
+import { FINAL_BONUS, POINTS_PER_PUZZLE, performancePercent, starRating, timeBonus, type PuzzleStat } from '../puzzles/logic/scoring';
 import type { Progress } from './progress';
 
 export interface LabResult {
@@ -17,7 +17,7 @@ export interface LabResult {
 
 export interface ResultsData {
   escaped: boolean;
-  mode: 'escape' | 'learning';
+  mode: GameMode;
   timeText: string;
   elapsed: number;
   score: number;
@@ -67,7 +67,7 @@ export function computeResults(progress: Progress): ResultsData {
       lab: p.lab,
       reason: !s.done ? 'Henüz çözülmedi' : s.hints > 0 && s.wrong > 0 ? `${s.wrong} yanlış deneme, ${s.hints} ipucu` : s.hints > 0 ? `${s.hints} ipucu kullanıldı` : `${s.wrong} yanlış deneme`,
     }));
-  const tb = d.escaped && d.mode === 'escape' ? timeBonus(ESCAPE_SECONDS - d.escapedAt) : 0;
+  const tb = d.escaped && progress.isTimed ? timeBonus(progress.timeLimit - d.escapedAt) : 0;
   const score = progress.finalScore();
   const allStats = LAB_PUZZLES.concat(ALL_PUZZLES.filter((p) => p.lab === 'final')).map((p) => d.stats[p.id] ?? EMPTY);
   return {

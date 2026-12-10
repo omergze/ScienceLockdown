@@ -1,6 +1,16 @@
 import type { Settings } from '../state/settings';
 
-type SfxName = 'click' | 'beep' | 'success' | 'error' | 'pickup' | 'card' | 'door' | 'doorLock' | 'alarm' | 'step' | 'note' | 'power' | 'escape' | 'select' | 'drop' | 'tick' | 'bond';
+export type SfxName =
+  | 'click' | 'beep' | 'success' | 'error' | 'pickup' | 'card' | 'door' | 'doorLock' | 'alarm' | 'step' | 'note' | 'power' | 'escape' | 'select' | 'drop' | 'tick' | 'bond'
+  | 'drawer' | 'cabinet' | 'unlock' | 'button' | 'switch' | 'beepKey' | 'fuse' | 'uv' | 'announce' | 'hide' | 'suspicious' | 'alert' | 'chasePulse' | 'search' | 'caught' | 'stun' | 'ambient';
+
+interface Hum {
+  osc: OscillatorNode;
+  noise: AudioBufferSourceNode;
+  gain: GainNode;
+  filter: BiquadFilterNode;
+  panner: PannerNode;
+}
 
 /** Web Audio API ile tamamen prosedürel ses üretimi. Dış ses dosyası kullanılmaz. */
 export class AudioManager {
@@ -18,6 +28,9 @@ export class AudioManager {
   private lastSfx = new Map<string, number>();
   alarmOn = false;
   private alarmTimer: number | null = null;
+  private hums: Hum[] = [];
+  /** playAt sırasında efektlerin yönlendirileceği geçici çıkış */
+  private route: AudioNode | null = null;
 
   constructor(settings: Settings) {
     this.settings = settings;
@@ -92,7 +105,7 @@ export class AudioManager {
     g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
-    g.connect(bus ?? this.sfxBus);
+    g.connect(bus ?? this.route ?? this.sfxBus);
     o.start(t);
     o.stop(t + dur + 0.05);
   }
@@ -113,7 +126,7 @@ export class AudioManager {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f);
     f.connect(g);
-    g.connect(this.sfxBus);
+    g.connect(this.route ?? this.sfxBus);
     src.start(t, Math.random());
     src.stop(t + dur + 0.05);
   }
@@ -146,7 +159,125 @@ export class AudioManager {
       case 'power': this.tone(80, 1.2, 'sawtooth', 0.12, 0, 320); this.burst(1.0, 400, 1, 0.12, 0, 'bandpass', 3000); break;
       case 'alarm': this.tone(740, 0.35, 'square', 0.07, 0, 600); this.tone(740, 0.35, 'square', 0.07, 0.4, 600); break;
       case 'escape': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.9, 'triangle', 0.14, i * 0.22)); this.burst(2.2, 300, 0.7, 0.12, 0, 'bandpass', 2400); break;
+      case 'drawer': this.burst(0.32, 700, 1.1, 0.16, 0, 'bandpass', 380); this.burst(0.07, 2200, 3, 0.14, 0.3); break;
+      case 'cabinet': this.tone(190, 0.35, 'sawtooth', 0.05, 0, 120); this.burst(0.4, 900, 4, 0.1, 0, 'bandpass', 1500); this.burst(0.09, 300, 1, 0.22, 0.38, 'lowpass'); break;
+      case 'unlock': this.burst(0.05, 3200, 6, 0.22); this.burst(0.07, 1800, 5, 0.22, 0.11); this.tone(520, 0.1, 'triangle', 0.08, 0.2); break;
+      case 'button': this.burst(0.05, 1400, 4, 0.24); this.tone(330, 0.12, 'square', 0.07, 0.03, 220); break;
+      case 'switch': this.burst(0.04, 2400, 5, 0.26); this.tone(140, 0.08, 'square', 0.08); break;
+      case 'beepKey': this.tone(1180, 0.06, 'sine', 0.12); break;
+      case 'fuse': this.burst(0.1, 500, 2, 0.28, 0, 'lowpass'); this.tone(60, 0.6, 'sawtooth', 0.09, 0.12, 100); break;
+      case 'uv': this.tone(1800, 0.7, 'sine', 0.05, 0, 2600); this.tone(900, 0.7, 'triangle', 0.04, 0, 1300); break;
+      case 'announce': this.tone(660, 0.22, 'sine', 0.12); this.tone(520, 0.34, 'sine', 0.12, 0.22); break;
+      case 'hide': this.burst(0.25, 260, 1, 0.2, 0, 'lowpass'); this.burst(0.08, 1500, 4, 0.12, 0.2); break;
+      case 'suspicious': this.tone(520, 0.14, 'triangle', 0.16); this.tone(780, 0.18, 'triangle', 0.16, 0.16); break;
+      case 'alert': for (let i = 0; i < 3; i++) this.tone(940, 0.16, 'square', 0.1, i * 0.19, 620); this.tone(110, 0.7, 'sawtooth', 0.09); break;
+      case 'chasePulse': this.tone(720, 0.1, 'square', 0.05, 0, 520); this.tone(65, 0.16, 'sine', 0.22); break;
+      case 'search': this.tone(1320, 0.07, 'sine', 0.1); this.tone(990, 0.12, 'sine', 0.08, 0.1); break;
+      case 'caught': this.tone(300, 0.9, 'sawtooth', 0.14, 0, 45); this.burst(0.8, 1200, 0.8, 0.12, 0, 'bandpass', 150); break;
+      case 'stun': this.tone(800, 0.8, 'sawtooth', 0.08, 0, 60); break;
+      case 'ambient':
+        // uzaktan metal gıcırtısı, damla veya havalandırma nefesi
+        if (arg < 0.34) this.tone(130 + arg * 200, 0.9, 'sawtooth', 0.018, 0, 90);
+        else if (arg < 0.67) this.tone(1900, 0.05, 'sine', 0.035, 0, 900);
+        else this.burst(1.8, 380, 0.6, 0.04, 0, 'bandpass', 700);
+        break;
     }
+  }
+
+  /** Efekti dünyadaki bir noktadan (stereo yön ve uzaklıkla) çalar. */
+  playAt(name: SfxName, x: number, z: number): void {
+    if (!this.unlocked) return;
+    const p = this.makePanner(x, z);
+    p.connect(this.sfxBus);
+    this.route = p;
+    this.play(name);
+    this.route = null;
+    setTimeout(() => p.disconnect(), 3000);
+  }
+
+  private makePanner(x: number, z: number): PannerNode {
+    const p = this.ctx!.createPanner();
+    p.panningModel = 'equalpower';
+    p.distanceModel = 'inverse';
+    p.refDistance = 2.5;
+    p.rolloffFactor = 1.15;
+    p.maxDistance = 40;
+    this.setPos(p, x, 1.2, z);
+    return p;
+  }
+
+  private setPos(p: PannerNode, x: number, y: number, z: number): void {
+    if (p.positionX) {
+      p.positionX.value = x;
+      p.positionY.value = y;
+      p.positionZ.value = z;
+    } else (p as unknown as { setPosition(a: number, b: number, c: number): void }).setPosition(x, y, z);
+  }
+
+  setListener(x: number, z: number, yaw: number): void {
+    const l = this.ctx?.listener;
+    if (!l) return;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    if (l.positionX) {
+      l.positionX.value = x;
+      l.positionY.value = 1.6;
+      l.positionZ.value = z;
+      l.forwardX.value = fx;
+      l.forwardY.value = 0;
+      l.forwardZ.value = fz;
+      l.upX.value = 0;
+      l.upY.value = 1;
+      l.upZ.value = 0;
+    } else {
+      const legacy = l as unknown as { setPosition(a: number, b: number, c: number): void; setOrientation(...n: number[]): void };
+      legacy.setPosition(x, 1.6, z);
+      legacy.setOrientation(fx, 0, fz, 0, 1, 0);
+    }
+  }
+
+  /** Robot motor sesleri: her robot için konumlu, hıza göre değişen sürekli ses. */
+  updateRobots(robots: { x: number; z: number; speed: number; asleep: boolean }[]): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.unlocked || !this.noise) return;
+    while (this.hums.length < robots.length) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = 70;
+      const noise = this.noiseSrc(true);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 320;
+      filter.Q.value = 1.5;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const panner = this.makePanner(0, 0);
+      osc.connect(gain);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(panner);
+      panner.connect(this.sfxBus);
+      osc.start();
+      noise.start();
+      this.hums.push({ osc, noise, gain, filter, panner });
+    }
+    this.hums.forEach((h, i) => {
+      const r = robots[i];
+      const t = ctx.currentTime;
+      if (!r) {
+        h.gain.gain.setTargetAtTime(0, t, 0.1);
+        return;
+      }
+      this.setPos(h.panner, r.x, 0.6, r.z);
+      h.gain.gain.setTargetAtTime(r.asleep ? 0 : 0.07 + Math.min(0.2, r.speed * 0.055), t, 0.1);
+      h.osc.frequency.setTargetAtTime(55 + r.speed * 28, t, 0.1);
+      h.filter.frequency.setTargetAtTime(260 + r.speed * 180, t, 0.1);
+    });
+  }
+
+  silenceRobots(): void {
+    if (!this.ctx) return;
+    for (const h of this.hums) h.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
   }
 
   // ---------- Ortam ve müzik ----------

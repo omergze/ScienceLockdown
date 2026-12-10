@@ -38,6 +38,8 @@ export interface ClueDef {
   text: string;
   /** İnceleme panelinde kullanılan basit görsel türü */
   style?: 'note' | 'poster' | 'screen' | 'chart';
+  /** Envanterde bölüm adı yerine gösterilecek etiket */
+  tag?: string;
 }
 
 export interface PuzzleDef<D = unknown> {

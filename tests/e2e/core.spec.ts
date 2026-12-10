@@ -208,8 +208,8 @@ test.describe('Kayıt ve devam', () => {
 test.describe('Oyun modları', () => {
   test('Kaçış: süre dolunca oyun biter; Öğrenme Moduna geçilebilir', async ({ page }) => {
     await startNewGame(page, 'escape');
-    await expect(page.getByTestId('hud-timer')).toContainText('39:');
-    await page.evaluate(() => (window as any).__SL.addTime(40 * 60));
+    await expect(page.getByTestId('hud-timer')).toContainText('59:');
+    await page.evaluate(() => (window as any).__SL.addTime(60 * 60));
     await expect(page.getByTestId('gameover')).toBeVisible();
     await page.screenshot({ path: 'docs/screenshots/15-timeout.png' });
     await page.getByTestId('go-learn').click();

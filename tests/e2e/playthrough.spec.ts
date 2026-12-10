@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ALL_PUZZLES, LAB_PUZZLES } from '../../src/content';
 import { LAB_META, LAB_ORDER } from '../../src/core/types';
+import { completeFacility, expectFlag } from './facility-helpers';
 import { SOLVERS, finishPuzzle, interact, openStation, progress, readClues, startNewGame, waitState } from './helpers';
 
 /**
@@ -37,6 +38,9 @@ test('tam oyun: 4 laboratuvar, kartlar, final protokolleri, kaçış ve sonuç e
     await page.evaluate(() => (window as any).__SL.spawn('hub'));
   }
 
+  // Servis Kanadı: Yönetici Çipi zinciri
+  await completeFacility(page, { shots: true });
+
   // Kontrol odası
   await interact(page, 'door_control');
   await expect.poll(async () => (await progress(page)).doors).toContain('door_control');
@@ -48,7 +52,10 @@ test('tam oyun: 4 laboratuvar, kartlar, final protokolleri, kaçış ve sonuç e
   await expect(page.getByTestId('hud-objective')).toContainText('yuvalara');
   for (const lab of LAB_ORDER) await interact(page, `slot_${lab}`).then(() => page.waitForTimeout(200));
   expect((await progress(page)).cards.length).toBe(4);
-  await expect(page.getByTestId('hud-objective')).toContainText('terminal');
+  await expect(page.getByTestId('hud-objective')).toContainText('Yönetici Çipi');
+  await interact(page, 'final_terminal');
+  await expectFlag(page, 'chip_installed');
+  await expect(page.getByTestId('hud-objective')).toContainText('protokolleri');
 
   for (const id of ['f1', 'f2', 'f3', 'f4', 'f5']) {
     await interact(page, 'final_terminal');

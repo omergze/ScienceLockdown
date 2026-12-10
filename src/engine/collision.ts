@@ -6,14 +6,16 @@ export interface Box {
   minZ: number;
   maxZ: number;
   enabled: boolean;
+  /** Görüşü kesme yüksekliği (m). Alçak eşyalar yalnız çömelen oyuncuyu gizler. */
+  height: number;
 }
 
 export class CollisionWorld {
   boxes: Box[] = [];
   private byId = new Map<string, Box[]>();
 
-  add(id: string, minX: number, maxX: number, minZ: number, maxZ: number, enabled = true): Box {
-    const b: Box = { id, minX: Math.min(minX, maxX), maxX: Math.max(minX, maxX), minZ: Math.min(minZ, maxZ), maxZ: Math.max(minZ, maxZ), enabled };
+  add(id: string, minX: number, maxX: number, minZ: number, maxZ: number, enabled = true, height = 3): Box {
+    const b: Box = { id, minX: Math.min(minX, maxX), maxX: Math.max(minX, maxX), minZ: Math.min(minZ, maxZ), maxZ: Math.max(minZ, maxZ), enabled, height };
     this.boxes.push(b);
     const arr = this.byId.get(id) ?? [];
     arr.push(b);
@@ -22,8 +24,38 @@ export class CollisionWorld {
   }
 
   /** Merkez + yarı boyutlarla ekler. */
-  addCentered(id: string, cx: number, cz: number, hw: number, hd: number, enabled = true): Box {
-    return this.add(id, cx - hw, cx + hw, cz - hd, cz + hd, enabled);
+  addCentered(id: string, cx: number, cz: number, hw: number, hd: number, enabled = true, height = 3): Box {
+    return this.add(id, cx - hw, cx + hw, cz - hd, cz + hd, enabled, height);
+  }
+
+  /** (ax,az)-(bx,bz) doğru parçası, en az minHeight yüksekliğinde bir engelle kesişiyor mu? */
+  segmentBlocked(ax: number, az: number, bx: number, bz: number, minHeight = 0): boolean {
+    const dx = bx - ax;
+    const dz = bz - az;
+    for (const b of this.boxes) {
+      if (!b.enabled || b.height < minHeight) continue;
+      // Liang–Barsky: parçanın kutuya girdiği/çıktığı parametre aralığı
+      let t0 = 0;
+      let t1 = 1;
+      if (Math.abs(dx) < 1e-9) {
+        if (ax < b.minX || ax > b.maxX) continue;
+      } else {
+        const u = (b.minX - ax) / dx;
+        const v = (b.maxX - ax) / dx;
+        t0 = Math.max(t0, Math.min(u, v));
+        t1 = Math.min(t1, Math.max(u, v));
+      }
+      if (Math.abs(dz) < 1e-9) {
+        if (az < b.minZ || az > b.maxZ) continue;
+      } else {
+        const u = (b.minZ - az) / dz;
+        const v = (b.maxZ - az) / dz;
+        t0 = Math.max(t0, Math.min(u, v));
+        t1 = Math.min(t1, Math.max(u, v));
+      }
+      if (t0 <= t1) return true;
+    }
+    return false;
   }
 
   setEnabled(id: string, enabled: boolean): void {

@@ -4,7 +4,7 @@ import type { InteractionSystem } from '../engine/Interaction';
 import type { LightAnchor } from '../engine/Renderer';
 import type { RoomId } from '../core/types';
 import type { Progress } from '../state/progress';
-import type { Theme } from '../engine/materials';
+import { shadeMat, type Theme } from '../engine/materials';
 
 export type Anim = (dt: number, t: number) => void;
 
@@ -17,6 +17,25 @@ export interface WorldHooks {
   onFinalDoor(): void;
   onProp(propId: string, msg: string): void;
   sfx(name: string, arg?: number): void;
+  /** Kısa bilgi mesajı. */
+  notify(msg: string, kind?: 'info' | 'ok' | 'warn'): void;
+  /** Dünyadan eşya/not alındı. */
+  onLoot(items: string[], noteId?: string): void;
+  /** Şifre, şalter, sembol veya desen paneli; ya da özel düğme. */
+  onDevice(id: DeviceId): void;
+  /** Nesneyi ele alıp her açıdan inceleme. */
+  onInspect(id: string): void;
+  onHide(spot: HideSpot): void;
+}
+
+export type DeviceId = 'cabinet_code' | 'breaker' | 'symbols' | 'pattern' | 'robot_override';
+
+export interface HideSpot {
+  id: string;
+  x: number;
+  z: number;
+  yaw: number;
+  exit: { x: number; z: number };
 }
 
 export interface StationVisual {
@@ -105,6 +124,12 @@ export interface MeshOpts {
   name?: string;
 }
 
+/** Hiç hareket etmeyecek mesh: yükleme sonunda aynı malzemeli komşularıyla birleştirilir. */
+export function still<T extends THREE.Object3D>(o: T): T {
+  o.userData.static = true;
+  return o;
+}
+
 export function add<T extends THREE.Object3D>(parent: THREE.Object3D, o: T, x = 0, y = 0, z = 0): T {
   o.position.set(x, y, z);
   parent.add(o);
@@ -154,8 +179,8 @@ export function tube(parent: THREE.Object3D, pts: THREE.Vector3[], r: number, ma
 }
 
 /** Çarpışma kutusu (dünya koordinatlarında merkez ve tam boyutlar). */
-export function solid(ctx: BuildCtx, id: string, cx: number, cz: number, w: number, d: number): void {
-  ctx.collision.add(id, cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2);
+export function solid(ctx: BuildCtx, id: string, cx: number, cz: number, w: number, d: number, height = 3): void {
+  ctx.collision.add(id, cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, true, height);
 }
 
 export function anim(ctx: BuildCtx, fn: Anim): void {
@@ -164,6 +189,14 @@ export function anim(ctx: BuildCtx, fn: Anim): void {
 
 export function anchor(ctx: BuildCtx, x: number, y: number, z: number, intensity = 22, distance = 20, color?: number): void {
   ctx.anchors.push({ pos: new THREE.Vector3(x, y, z), color: color ?? ctx.theme.light, intensity, distance, room: ctx.room });
+}
+
+/** Eşyanın zemine bastığı yerde yumuşak temas gölgesi. */
+export function contactShadow(parent: THREE.Object3D, w: number, d: number, x = 0, z = 0): void {
+  const m = new THREE.Mesh(planeGeo(w, d), shadeMat('blob'));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.01, z);
+  parent.add(still(m));
 }
 
 /** Tavan ışık panosu: emissive plaka + çerçeve. */
@@ -202,7 +235,7 @@ export function sign(parent: THREE.Object3D, tex: THREE.Texture, w: number, h: n
 
 /** Yumuşak parlama sprite'ı (dairesel gradyan). */
 let glowTex: THREE.CanvasTexture | null = null;
-export function glowSprite(color: number, size: number, opacity = 0.7): THREE.Sprite {
+function dotTexture(): THREE.CanvasTexture {
   if (!glowTex) {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -215,7 +248,11 @@ export function glowSprite(color: number, size: number, opacity = 0.7): THREE.Sp
     cx.fillRect(0, 0, 64, 64);
     glowTex = new THREE.CanvasTexture(c);
   }
-  const mat = new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  return glowTex;
+}
+
+export function glowSprite(color: number, size: number, opacity = 0.7): THREE.Sprite {
+  const mat = new THREE.SpriteMaterial({ map: dotTexture(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const s = new THREE.Sprite(mat);
   s.scale.set(size, size, 1);
   return s;
@@ -291,7 +328,8 @@ export function particles(ctx: BuildCtx, count: number, bounds: { x0: number; x1
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({ color, size, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: true });
+  // yuvarlak, yumuşak kenarlı toz tanesi (düz kare nokta yerine)
+  const mat = new THREE.PointsMaterial({ color, map: dotTexture(), size: size * 1.7, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: true });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
   ctx.group.add(pts);

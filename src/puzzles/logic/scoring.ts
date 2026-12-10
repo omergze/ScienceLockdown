@@ -13,7 +13,8 @@ export const WRONG_PENALTY = 6;
 export const HINT_PENALTY = 12;
 export const FINAL_BONUS = 500;
 export const TIME_BONUS_PER_SECOND = 0.5;
-export const ESCAPE_SECONDS = 40 * 60;
+export const ESCAPE_SECONDS = 60 * 60;
+export const LOCKDOWN_SECONDS = 50 * 60;
 
 /** Bulmaca puanı: 100 − yanlış*6 − ipucu*12 (en az 20, tamamlandıysa). */
 export function puzzleScore(stat: PuzzleStat | undefined): number {

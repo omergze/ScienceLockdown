@@ -30,6 +30,8 @@ export class Door {
   private lampMat: THREE.MeshStandardMaterial;
   private halo: THREE.Sprite;
   readonly proxy: THREE.Mesh;
+  /** Kapalıyken etkileşim ışınını kesen görünmez panel. */
+  private blocker: THREE.Mesh;
   private moving = false;
   onMoveStart: (() => void) | null = null;
 
@@ -83,6 +85,8 @@ export class Door {
       box(this.group, 0.16, 0.12, 0.02, emissive(opts.accent, 1.6), px, 1.42, pz + (wall === 'z' ? 0 : 0.08 * s), { cast: false, receive: false });
     }
     this.proxy = proxy(this.group, wall === 'z' ? 1.6 : W, H, wall === 'z' ? W : 1.6, 0, H / 2, 0);
+    this.blocker = proxy(this.group, wall === 'z' ? 0.2 : W, H, wall === 'z' ? W : 0.2, 0, H / 2, 0);
+    interact.addBlocker(this.blocker);
     interact.register({
       id: opts.id,
       room: opts.room,
@@ -92,12 +96,12 @@ export class Door {
       range: 4.2,
       onInteract: onUse,
       tint: 0x9fe8ff,
+      passThrough: () => this.t > 0.82,
     });
     // çarpışma
     const hw = wall === 'z' ? 0.18 : W / 2;
     const hd = wall === 'z' ? W / 2 : 0.18;
     collision.addCentered(opts.id, opts.x, opts.z, hw, hd, true);
-    // vekil, duvar engeli olarak değil
     this.apply();
   }
 
@@ -154,6 +158,7 @@ export class Door {
       this.leafB.position.x = this.opts.width / 4 + 0.03 + shift;
     }
     this.collision.setEnabled(this.opts.id, this.t < 0.82);
+    this.blocker.visible = this.t < 0.82;
   }
 }
 

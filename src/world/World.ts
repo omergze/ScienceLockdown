@@ -5,16 +5,18 @@ import type { LightAnchor, GameRenderer } from '../engine/Renderer';
 import type { Progress } from '../state/progress';
 import { THEMES } from '../engine/materials';
 import type { RoomId } from '../core/types';
-import { ROOM_NAMES } from '../core/types';
+import { isWingRoom, ROOM_NAMES } from '../core/types';
 import { Door } from './doors';
 import type { Anim, BuildCtx, StationVisual, WorldHooks } from './kit';
-import { CORRIDORS, DOOR_POS, RECTS, type LabRoom } from './layout';
+import { CONNECTOR, CORRIDORS, DOOR_POS, inRect, RECTS, type LabRoom } from './layout';
+import { buildArchive, buildMaintenance, buildSecurity, buildService } from './rooms/wing';
 import { buildHub } from './rooms/hub';
 import { buildMath } from './rooms/math';
 import { buildPhysics } from './rooms/physics';
 import { buildBiology } from './rooms/biology';
 import { buildChemistry } from './rooms/chemistry';
 import { buildControl } from './rooms/control';
+import { wallSign } from './props';
 
 export interface RoomRuntime {
   id: RoomId;
@@ -56,6 +58,10 @@ export class World {
       biology: buildBiology,
       chemistry: buildChemistry,
       control: buildControl,
+      service: buildService,
+      security: buildSecurity,
+      maintenance: buildMaintenance,
+      archive: buildArchive,
     };
     (Object.keys(builders) as RoomId[]).forEach((id) => {
       const group = new THREE.Group();
@@ -105,6 +111,21 @@ export class World {
       door.onMoveStart = () => this.hooks.sfx('door');
       this.doors.set(id, door);
     });
+    const service: Door = new Door(
+      hub,
+      this.collision,
+      this.interact,
+      { id: 'door_service', wall: 'z', x: -12.25, z: -4.3, width: 2.6, height: 3.4, room: 'hub', accent: THEMES.service.accentHex, nameText: 'Servis Kanadı' },
+      () => this.hooks.onDoor('door_service'),
+      {
+        name: () => 'Servis Kanadı Güvenlik Kapısı',
+        prompt: (): string | null => (service.isOpen ? null : this.progress.hasItem('item_service_pass') ? 'E — Kartı okut' : 'E — Kapıyı dene (kilitli)'),
+      },
+    );
+    service.onMoveStart = () => this.hooks.sfx('door');
+    this.doors.set('door_service', service);
+    wallSign(hub, 'SERVİS KANADI', 'Geçiş kartı gerekli', -11.72, 4.15, -4.3, Math.PI / 2, '#d9722f', 2.3, 0.55);
+    this.doors.set('door_archive', this.extra.archiveDoor as Door);
   }
 
   get(id: RoomId): RoomRuntime {
@@ -120,14 +141,19 @@ export class World {
       const r = CORRIDORS[id];
       if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return id;
     }
+    if (CONNECTOR.some((r) => inRect(r, x, z))) return 'service';
     return this.currentRoom;
   }
 
   /** Oyuncunun odasına ve açık kapılara göre görünürlük. */
   updateVisibility(room: RoomId): void {
+    const inWing = isWingRoom(room);
+    const serviceOpen = (this.doors.get('door_service')?.t ?? 0) > 0;
     for (const [id, rt] of this.rooms) {
       let vis = id === room || id === 'hub';
-      if (!vis && room === 'hub') vis = this.doors.get(`door_${id}`)?.t! > 0;
+      // Servis Kanadı odaları açık kapı boşluklarıyla birbirine bağlıdır: birlikte çizilir.
+      if (isWingRoom(id)) vis = inWing || (room === 'hub' && serviceOpen);
+      else if (!vis && room === 'hub') vis = (this.doors.get(`door_${id}`)?.t ?? 0) > 0;
       rt.group.visible = vis;
     }
   }
@@ -160,6 +186,10 @@ export class World {
         door.setState('open');
       } else if (id === 'door_control') {
         door.setState(this.progress.cards().length + this.progress.data.cardsInserted.length >= 4 ? 'ready' : 'locked');
+      } else if (id === 'door_service') {
+        door.setState(this.progress.hasItem('item_service_pass') ? 'ready' : 'locked');
+      } else if (id === 'door_archive') {
+        door.setState(this.progress.has('power_restored') ? 'ready' : 'locked');
       } else {
         door.setState('ready');
       }
@@ -170,6 +200,7 @@ export class World {
   /** Kapıları ilerlemeden yeniden kurar (yeni oyun / yükleme). */
   resetDoors(): void {
     for (const d of this.doors.values()) d.close(true);
+    for (const reset of (this.extra.resetters as (() => void)[] | undefined) ?? []) reset();
     this.refresh();
   }
 

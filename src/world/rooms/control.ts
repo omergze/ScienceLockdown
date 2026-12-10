@@ -157,11 +157,19 @@ export function buildControl(ctx: BuildCtx): RoomRuntime {
       c.fillText(n >= 4 && !open ? `KOD: ${code}   [E]` : open ? 'Çıkış serbest' : 'Dört kartı yerleştirin', w / 2, 190);
     });
   drawTerm();
+  // Yönetici Çipi yuvası
+  const chipMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xff6a2a, emissiveIntensity: 1.8 });
+  box(g, 0.34, 0.04, 0.2, darkMetal(), 0.45, 1.02, -21.2, { cast: false });
+  box(g, 0.16, 0.03, 0.08, chipMat, 0.45, 1.05, -21.2, { cast: false });
   ctx.interact.register({
     id: 'final_terminal',
     room: 'control',
     name: () => 'Merkez Güvenlik Terminali',
-    prompt: () => (ctx.progress.data.finalOpen ? null : 'E — Terminali kullan'),
+    prompt: () => {
+      if (ctx.progress.data.finalOpen) return null;
+      if (ctx.progress.needsAdminChip && ctx.progress.allCardsInserted() && ctx.progress.hasItem('item_admin_chip')) return 'E — Yönetici Çipini tak';
+      return 'E — Terminali kullan';
+    },
     proxies: [proxy(g, 1.5, 1.9, 0.9, 0, 1.1, -21.5)],
     range: 3.4,
     onInteract: () => ctx.hooks.onFinalTerminal(),
@@ -345,11 +353,14 @@ export function buildControl(ctx: BuildCtx): RoomRuntime {
     }
     drawTerm();
     drawBig(0);
+    chipMat.emissive.setHex(ctx.progress.needsAdminChip ? 0xff6a2a : 0x39ff7a);
     lock.target = ctx.extra.lockdown === false ? 0 : 1;
     if (ctx.extra.instantLock) lock.v = lock.target;
   };
   ctx.onRefresh.push(apply);
   const tmp = new THREE.Color();
+  const anchorFrom = new THREE.Color(0xff6a5a);
+  const anchorTo = new THREE.Color(0xeaf6ff);
   anim(ctx, (dt) => {
     if (Math.abs(lock.v - lock.target) > 0.001) lock.v += (lock.target - lock.v) * Math.min(1, dt * 1.1);
     else lock.v = lock.target;
@@ -358,9 +369,8 @@ export function buildControl(ctx: BuildCtx): RoomRuntime {
       l.m.emissive.copy(tmp);
     }
     for (const sp of lockSprites) sp.s.material.color.copy(sp.a).lerp(sp.b, 1 - lock.v);
-    const cA = new THREE.Color(0xff6a5a);
-    const cB = new THREE.Color(0xeaf6ff);
-    for (const an of myAnchors) an.color = cA.clone().lerp(cB, 1 - lock.v).getHex();
+    const anchorColor = tmp.copy(anchorFrom).lerp(anchorTo, 1 - lock.v).getHex();
+    for (const an of myAnchors) an.color = anchorColor;
   });
   void holo;
   return { id: 'control', group: ctx.group, key: { x: 0, y: 7.4, z: -22, color: 0xff9a8a, intensity: 170 }, tone: 140, fogDensity: 0.012 };

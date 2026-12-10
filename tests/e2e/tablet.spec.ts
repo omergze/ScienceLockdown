@@ -21,6 +21,7 @@ test.describe('Tablet (iPad boyutu, dokunmatik)', () => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await openGame(page);
+    await page.waitForTimeout(1000); // menü açılış geçişi
     await page.screenshot({ path: 'docs/screenshots/10-menu-tablet.png' });
     await page.getByTestId('menu-learning').tap();
     await page.getByTestId('learn-all').tap();
@@ -67,6 +68,45 @@ test.describe('Tablet (iPad boyutu, dokunmatik)', () => {
     const hud = await page.getByTestId('hud').boundingBox();
     expect(hud!.width).toBeLessThanOrEqual(1024);
     expect(errors).toEqual([]);
+  });
+
+  test('Servis Kanadı tablette: çömelme düğmesi, dokunarak etkileşim, envanter ve gizlilik arayüzü', async ({ page }) => {
+    await openGame(page);
+    await page.getByTestId('menu-new').tap();
+    await page.getByTestId('start-escape').tap();
+    await expect(page.getByTestId('intro')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await waitState(page, 'playing');
+    await page.evaluate(() => {
+      const sl = (window as any).__SL;
+      sl.progress.openDoor('door_service');
+      sl.game.world.refresh();
+      sl.spawn('maintenance');
+      sl.setGrace(1e9);
+    });
+    await page.waitForTimeout(800);
+    await page.getByTestId('touch-crouch').dispatchEvent('pointerdown');
+    await expect(page.getByTestId('stance')).toContainText('ÇÖMELMİŞ');
+    await page.getByTestId('touch-crouch').dispatchEvent('pointerdown');
+    await expect(page.getByTestId('stance')).toBeHidden();
+    await page.evaluate(() => (window as any).__SL.setGrace(1e9));
+    await standNear(page, 'power_panel');
+    await page.screenshot({ path: 'docs/screenshots/v11/tablet-maintenance.png' });
+    // nesnenin üzerine doğrudan dokun
+    const at = await page.evaluate(() => (window as any).__SL.screenPos('power_panel'));
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.locator('.toast', { hasText: 'sigortasının yuvası boş' })).toBeVisible();
+    await page.evaluate(() => {
+      const sl = (window as any).__SL;
+      sl.progress.addItem('item_uv_body');
+      sl.progress.addItem('item_battery');
+    });
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('inventory')).toBeVisible();
+    await page.getByTestId('combine-item_uv_body').tap();
+    await page.getByTestId('combine-item_battery').tap();
+    await expect(page.getByTestId('inv-item_uv_lamp')).toBeVisible();
+    await page.screenshot({ path: 'docs/screenshots/v11/tablet-inventory.png' });
   });
 
   test('bulmaca penceresi tablette taşmaz (tüm bulmaca türleri için yerleşim denetimi)', async ({ page }) => {

@@ -4,7 +4,8 @@ import * as TEX from '../../engine/textures';
 import { CORRIDORS, DOOR_POS, HUB_OPENINGS, RECTS } from '../layout';
 import { LAB_META, type LabId } from '../../core/types';
 import { anchor, anim, box, cyl, dynScreen, glowSprite, particles, sph, torusGeo, mesh, proxy, type BuildCtx } from '../kit';
-import { bench, ceilingDetail, column, floorDecal, locker, pot, terminal, wallSign } from '../props';
+import { bench, ceilingDetail, column, floorDecal, locker, noteSheet, pot, terminal, wallSign } from '../props';
+import { drawerDesk } from '../furniture';
 import { buildShell } from '../shell';
 import { addClue, addProp } from '../stations';
 import type { RoomRuntime } from '../World';
@@ -155,6 +156,19 @@ export function buildHub(ctx: BuildCtx): RoomRuntime {
   });
   addClue(ctx, 'h_c_log', 'Güvenlik Terminali', [proxy(ctx.group, 1.4, 1.5, 0.9, -9, 1.0, -4.2)]);
 
+  // ---------- güvenlik görevlisinin çekmeceli masası (kaçış zincirinin başlangıcı) ----------
+  drawerDesk(ctx, {
+    id: 'drawer_hub',
+    name: 'Güvenlik Masası Çekmecesi',
+    x: -5.3,
+    z: -5.45,
+    ry: 0,
+    key: { item: 'item_drawer_key', flag: 'drawer_unlocked', lockedText: 'Çekmece kilitli. Küçük bir anahtar gerekiyor.' },
+    loot: { flag: 'loot_drawer', items: ['item_service_pass'], note: 'x_drawer_memo', label: 'geçiş kartı' },
+  });
+  noteSheet(ctx.group, -5.75, 0.9, -5.5, 0.2);
+  addClue(ctx, 'x_kerem_note', 'Masadaki Not', [proxy(ctx.group, 0.55, 0.3, 0.55, -5.75, 1.05, -5.5)]);
+
   // kenar eşyaları
   bench(ctx, -10.8, 3.2, 3.2, 0.7, 0x8ab4e8, Math.PI / 2);
   bench(ctx, 10.8, 3.2, 3.2, 0.7, 0x8ab4e8, Math.PI / 2);
@@ -165,6 +179,30 @@ export function buildHub(ctx: BuildCtx): RoomRuntime {
   pot(ctx.group, 10.8, 5.0, 1.2, 'palm');
   ctx.collision.addCentered('pot1', -10.8, 5.0, 0.35, 0.35);
   ctx.collision.addCentered('pot2', 10.8, 5.0, 0.35, 0.35);
+  // anahtar doğudaki saksıda saklı
+  const potSearch = (id: string, name: string, x: number, hasKey: boolean) => {
+    ctx.interact.register({
+      id,
+      room: 'hub',
+      name: () => name,
+      prompt: () => 'E — Saksıyı incele',
+      proxies: [proxy(ctx.group, 0.9, 0.75, 0.9, x, 0.4, 5.0)],
+      range: 2.6,
+      tint: 0xb8c4d6,
+      onInteract: () => {
+        const p = ctx.progress;
+        if (hasKey && !p.has('loot_pot')) {
+          p.setFlag('loot_pot');
+          ctx.hooks.onLoot(['item_drawer_key']);
+          return;
+        }
+        ctx.hooks.sfx('select');
+        ctx.hooks.notify(hasKey ? 'Toprakta başka bir şey yok.' : 'Nemli toprak ve birkaç yaprak. Burada bir şey yok.', 'info');
+      },
+    });
+  };
+  potSearch('pot_east', 'Doğudaki Palmiye', 10.8, true);
+  potSearch('pot_west', 'Batıdaki Palmiye', -10.8, false);
   addProp(ctx, 'hub_locker', 'Personel Dolapları', [proxy(ctx.group, 0.6, 2.2, 3, 10.9, 1.1, -3.6)], 'Dolaplar kilitli. Kilitlenme sırasında personel dolapları da mühürlendi.');
 
   // acil durum ışıkları (kırmızı döner)

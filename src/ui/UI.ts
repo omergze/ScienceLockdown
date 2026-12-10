@@ -1,6 +1,7 @@
 import { h, clear, append } from './dom';
 import type { GameMode, RoomId } from '../core/types';
-import { LAB_META, LAB_ORDER, ROOM_NAMES } from '../core/types';
+import { LAB_META, LAB_ORDER, MODE_NAMES, ROOM_NAMES } from '../core/types';
+import { PerfOverlay, StealthHud } from './hudExtras';
 import { CONTROLS, HOW_TO_PLAY, TAGLINE } from '../content/story';
 import { ALL_ITEMS, getClue, getItem } from '../content';
 import type { ClueDef, PuzzleDef } from '../content/types';
@@ -8,9 +9,12 @@ import type { Settings } from '../state/settings';
 import type { LearningScope, Progress } from '../state/progress';
 import type { ResultsData } from '../state/results';
 import { buildPeriodicTable } from './puzzles/chemistry';
+import { buildSettings, controlModePicker } from './settingsPanel';
+import { SECRET_IDS } from '../content/facility';
+import type { ControlMode } from '../state/settings';
 
 export interface UIHandlers {
-  newGame(mode: GameMode, scope: LearningScope): void;
+  newGame(mode: GameMode, scope: LearningScope, timePressure?: boolean): void;
   continueGame(): void;
   resume(): void;
   restart(): void;
@@ -24,6 +28,7 @@ export interface UIHandlers {
   nextHintFor(id: string): void;
   uiClick(): void;
   closeOverlay(): void;
+  combine(a: string, b: string): string | null;
 }
 
 export interface HudState {
@@ -46,6 +51,9 @@ export class UI {
   private promptEl: HTMLElement;
   private crosshair: HTMLElement;
   private panels: HTMLElement[] = [];
+  private promptKey = '';
+  readonly stealth = new StealthHud();
+  readonly perf = new PerfOverlay();
   private flash: HTMLElement;
   private hudRefs!: { room: HTMLElement; obj: HTMLElement; time: HTMLElement; cards: HTMLElement[]; hints: HTMLElement; prog: HTMLElement; mode: HTMLElement };
   settings: Settings;
@@ -60,7 +68,7 @@ export class UI {
     this.crosshair = h('div', { class: 'crosshair hidden', 'data-testid': 'crosshair' });
     this.flash = h('div', { class: 'flash' });
     this.menuEl = h('div', { class: 'menu hidden', 'data-testid': 'main-menu' });
-    this.root.append(this.hudEl, this.crosshair, this.promptEl, this.toastBox, this.flash, this.menuEl);
+    this.root.append(this.stealth.el, this.hudEl, this.crosshair, this.promptEl, this.toastBox, this.flash, this.menuEl, this.perf.el);
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Escape' && this.panels.length && !(this.top()?.dataset.nokey === '1')) {
         e.stopPropagation();
@@ -120,13 +128,14 @@ export class UI {
     this.menuEl.classList.remove('hidden');
     clear(this.menuEl);
     const save = this.progress.peek();
-    const info = hasSave && save.ok ? `${save.data.mode === 'escape' ? 'Kaçış' : 'Öğrenme'} modu · ${Object.values(save.data.stats).filter((s) => s.done).length}/25 bulmaca` : '';
+    const info = hasSave && save.ok ? `${MODE_NAMES[save.data.mode]} modu · ${Object.values(save.data.stats).filter((s) => s.done).length}/25 bulmaca` : '';
     this.menuEl.append(
       h(
         'div',
         { class: 'menu-card' },
         h('div', { class: 'logo' }, h('div', { class: 'logo-top' }, 'SCIENCE'), h('div', { class: 'logo-bot' }, 'LOCKDOWN')),
         h('div', { class: 'tagline' }, TAGLINE),
+        h('div', { class: 'menu-ctl' }, h('small', { class: 'dim' }, 'Kontrol modu'), this.modeSlot('ctl')),
         h(
           'nav',
           { class: 'menu-list', 'aria-label': 'Ana menü' },
@@ -154,8 +163,8 @@ export class UI {
     this.menuEl.classList.add('hidden');
   }
 
-  private confirmNew(mode: GameMode, scope: LearningScope): void {
-    const go = () => this.handlers.newGame(mode, scope);
+  private confirmNew(mode: GameMode, scope: LearningScope, timePressure = true): void {
+    const go = () => this.handlers.newGame(mode, scope, timePressure);
     if (!this.progress.hasSave()) return go();
     this.panel(
       'Mevcut kayıt silinsin mi?',
@@ -168,14 +177,17 @@ export class UI {
   }
 
   showNewGame(): void {
+    const timer = h('input', { type: 'checkbox', 'data-testid': 'lockdown-timer' });
+    timer.checked = true;
     this.panel(
       'Yeni Oyun',
       [
         h(
           'div',
-          { class: 'mode-grid' },
-          h('div', { class: 'mode-card' }, h('h3', null, '⏱ Kaçış Modu'), h('p', null, '40 dakika içinde tüm bölümleri çözüp kaçın. İpucu hakkı sınırlıdır; puan ve yıldız kazanırsınız.'), this.btn('Kaçış Modunu Başlat', () => this.confirmNew('escape', 'all'), 'btn primary', 'start-escape')),
-          h('div', { class: 'mode-card' }, h('h3', null, '📘 Öğrenme Modu'), h('p', null, 'Süre yok, ipucu sınırsız. İstediğiniz bölümden başlayın ve bulmacaları tekrar çözün.'), this.btn('Öğrenme Modunu Seç', () => { this.closeTop(); this.showLearning(); }, 'btn', 'goto-learning')),
+          { class: 'mode-grid three' },
+          h('div', { class: 'mode-card' }, h('h3', null, 'Macera Modu'), h('p', null, 'Tam hikâye: bilim bölümleri, kaçış bulmacaları ve Servis Kanadı\'nda dolaşan bir güvenlik robotu. 60 dakika; yakalanırsanız son güvenli noktadan devam edersiniz.'), this.btn('Maceraya Başla', () => this.confirmNew('escape', 'all'), 'btn primary', 'start-escape')),
+          h('div', { class: 'mode-card' }, h('h3', null, 'Öğrenme Modu'), h('p', null, 'Robot yok, süre yok, ipucu sınırsız. İstediğiniz bölümden başlayın ve bulmacaları tekrar çözün.'), this.btn('Öğrenme Modunu Seç', () => { this.closeTop(); this.showLearning(); }, 'btn', 'goto-learning')),
+          h('div', { class: 'mode-card hard' }, h('h3', null, 'Lockdown Modu'), h('p', null, 'Üç robot, daha keskin sensörler, 8 ipucu. Her yakalanış süreden 90 saniye götürür.'), h('label', { class: 'mode-opt' }, timer, h('span', null, 'Süre baskısı (50 dk)')), this.btn('Lockdown Başlat', () => this.confirmNew('lockdown', 'all', timer.checked), 'btn danger', 'start-lockdown')),
         ),
       ],
       { testid: 'new-game', wide: true },
@@ -216,47 +228,30 @@ export class UI {
 
   // ================================================================ ayarlar
   showSettings(): void {
-    const s: Settings = { ...this.settings }; // panel'e özel çalışma kopyası (Game her değişiklikte yeni nesne üretir)
-    const apply = () => this.handlers.settingsChanged({ ...s });
-    const slider = (label: string, key: 'master' | 'music' | 'sfx' | 'renderScale' | 'sensitivity' | 'fov', min: number, max: number, step: number, fmt: (v: number) => string, testid: string) => {
-      const out = h('output', null, fmt(s[key]));
-      const input = h('input', { type: 'range', min, max, step, value: s[key], 'data-testid': testid, 'aria-label': label }) as HTMLInputElement;
-      input.addEventListener('input', () => {
-        (s[key] as number) = Number(input.value);
-        out.textContent = fmt(s[key]);
-        apply();
-      });
-      return h('label', { class: 'set-row' }, h('span', null, label), input, out);
-    };
-    const check = (label: string, key: 'muted' | 'invertY' | 'reducedMotion', testid: string) => {
-      const input = h('input', { type: 'checkbox', checked: s[key], 'data-testid': testid }) as HTMLInputElement;
-      input.checked = s[key];
-      input.addEventListener('change', () => {
-        s[key] = input.checked;
-        apply();
-      });
-      return h('label', { class: 'set-row check' }, input, h('span', null, label));
-    };
-    const select = <K extends 'quality' | 'touch'>(label: string, key: K, options: [string, string][], testid: string) => {
-      const sel = h('select', { 'data-testid': testid, 'aria-label': label }, ...options.map(([v, t]) => h('option', { value: v, selected: s[key] === v }, t))) as HTMLSelectElement;
-      sel.value = String(s[key]);
-      sel.addEventListener('change', () => {
-        (s[key] as string) = sel.value;
-        apply();
-      });
-      return h('label', { class: 'set-row' }, h('span', null, label), sel);
-    };
-    const pct = (v: number) => `${Math.round(v * 100)}%`;
-    this.panel(
-      'Ayarlar',
-      [
-        h('div', { class: 'settings' }, h('h4', null, 'Ses'), slider('Ana ses', 'master', 0, 1, 0.05, pct, 'set-master'), slider('Müzik', 'music', 0, 1, 0.05, pct, 'set-music'), slider('Efektler', 'sfx', 0, 1, 0.05, pct, 'set-sfx'), check('Sesi kapat', 'muted', 'set-mute'),
-          h('h4', null, 'Görüntü'), select('Kalite', 'quality', [['low', 'Düşük'], ['medium', 'Orta'], ['high', 'Yüksek'], ['ultra', 'Ultra']], 'set-quality'), slider('Çözünürlük ölçeği', 'renderScale', 0.5, 1, 0.05, pct, 'set-scale'), slider('Görüş açısı', 'fov', 60, 95, 1, (v) => `${v}°`, 'set-fov'), check('Hareketi azalt (kamera sallanması kapalı)', 'reducedMotion', 'set-reduced'),
-          h('h4', null, 'Kontrol'), slider('Fare / bakış hassasiyeti', 'sensitivity', 0.3, 2.5, 0.1, (v) => v.toFixed(1), 'set-sens'), check('Dikey bakışı ters çevir', 'invertY', 'set-invert'), select('Dokunmatik kontroller', 'touch', [['auto', 'Otomatik'], ['on', 'Açık'], ['off', 'Kapalı']], 'set-touch')),
-        h('p', { class: 'dim' }, 'Ayarlar otomatik kaydedilir.'),
-      ],
-      { testid: 'settings', wide: true },
-    );
+    this.panel('Ayarlar', [buildSettings(this.settings, (s) => this.handlers.settingsChanged(s))], {
+      testid: 'settings',
+      wide: true,
+      onClose: () => this.refreshModePickers(),
+    });
+  }
+
+  private modePicker(prefix: string): HTMLElement {
+    return controlModePicker(this.settings.controlMode, (m) => this.setControlMode(m), prefix);
+  }
+
+  private setControlMode(m: ControlMode): void {
+    this.handlers.uiClick();
+    this.handlers.settingsChanged({ ...this.settings, controlMode: m });
+  }
+
+  private refreshModePickers(): void {
+    for (const el of this.root.querySelectorAll<HTMLElement>('[data-mode-slot]')) {
+      el.replaceChildren(this.modePicker(el.dataset.modeSlot!));
+    }
+  }
+
+  private modeSlot(prefix: string): HTMLElement {
+    return h('div', { 'data-mode-slot': prefix }, this.modePicker(prefix));
   }
 
   // ================================================================ giriş / bitiş sinematiği
@@ -346,19 +341,27 @@ export class UI {
 
   showHud(): void {
     this.hudEl.classList.remove('hidden');
+    this.stealth.el.classList.remove('hidden');
     this.crosshair.classList.remove('hidden');
   }
   hideHud(): void {
     this.hudEl.classList.add('hidden');
+    this.stealth.el.classList.add('hidden');
     this.crosshair.classList.add('hidden');
     this.setPrompt(null);
   }
 
+  private hudKey = '';
+
   updateHud(s: HudState): void {
+    // DOM'a yalnız bir şey değiştiğinde yazılır
+    const key = `${s.room}|${s.objective}|${s.timeText}|${s.timeWarn}|${s.cardsHave}|${s.cardsIn}|${s.hintsText}|${s.progressText}|${s.mode}`;
+    if (key === this.hudKey) return;
+    this.hudKey = key;
     const r = this.hudRefs;
     r.room.textContent = ROOM_NAMES[s.room];
     if (r.obj.textContent !== s.objective) r.obj.textContent = s.objective;
-    r.time.textContent = s.timeText ?? '∞  ÖĞRENME';
+    r.time.textContent = s.timeText ?? (s.mode === 'learning' ? '∞  ÖĞRENME' : '∞  SÜRESİZ');
     r.time.className = `hud-time ${s.timeWarn}`;
     r.cards.forEach((c, i) => {
       c.classList.toggle('have', s.cardsHave[i]);
@@ -366,25 +369,61 @@ export class UI {
     });
     r.hints.textContent = s.hintsText;
     r.prog.textContent = s.progressText;
-    r.mode.textContent = s.mode === 'escape' ? 'KAÇIŞ MODU' : 'ÖĞRENME MODU';
+    r.mode.textContent = `${MODE_NAMES[s.mode].toLocaleUpperCase('tr-TR')} MODU`;
   }
 
-  setPrompt(text: string | null, name = ''): void {
+  /** at: verilirse istem imlecin yanında gösterilir (serbest imleç modu). */
+  setPrompt(text: string | null, name = '', at: { x: number; y: number } | null = null, dim = false): void {
     if (!text) {
-      this.promptEl.classList.add('hidden');
-      this.crosshair.classList.remove('active');
+      if (this.promptKey !== '') {
+        this.promptKey = '';
+        this.promptEl.classList.add('hidden');
+        this.crosshair.classList.remove('active');
+      }
       return;
     }
-    this.promptEl.classList.remove('hidden');
-    this.crosshair.classList.add('active');
-    clear(this.promptEl);
-    this.promptEl.append(h('div', { class: 'prompt-name' }, name), h('div', { class: 'prompt-act' }, text));
+    const key = `${name}|${text}|${dim}`;
+    if (key !== this.promptKey) {
+      this.promptKey = key;
+      this.promptEl.classList.remove('hidden');
+      this.promptEl.classList.toggle('dim-prompt', dim);
+      this.crosshair.classList.toggle('active', !dim);
+      clear(this.promptEl);
+      this.promptEl.append(h('div', { class: 'prompt-name' }, name), h('div', { class: 'prompt-act' }, text));
+    }
+    this.promptEl.classList.toggle('at-cursor', !!at);
+    if (at) {
+      const w = this.root.clientWidth;
+      const hh = this.root.clientHeight;
+      this.promptEl.style.left = `${Math.min(w - 120, Math.max(120, at.x))}px`;
+      this.promptEl.style.top = `${at.y + 90 > hh ? at.y - 70 : at.y + 22}px`;
+    } else {
+      this.promptEl.style.left = '';
+      this.promptEl.style.top = '';
+    }
   }
 
-  toast(msg: string, kind: 'info' | 'ok' | 'warn' | 'bad' = 'info', ms = 3800): void {
+  /** Yakalanma geçişi: kısa kararma ve bilgi. */
+  showCaught(lines: string[]): () => void {
+    const ov = h('div', { class: 'caught', 'data-testid': 'caught', role: 'alert' }, h('h2', null, 'YAKALANDINIZ'), ...lines.map((l) => h('p', null, l)));
+    this.root.append(ov);
+    return () => {
+      ov.classList.add('out');
+      setTimeout(() => ov.remove(), 500);
+    };
+  }
+
+  /** NÖBETÇİ'nin tesis anonsu. */
+  announce(text: string, ms = 5200): void {
+    this.toast(`NÖBETÇİ: “${text}”`, 'ai', ms);
+  }
+
+  toast(msg: string, kind: 'info' | 'ok' | 'warn' | 'bad' | 'ai' = 'info', ms = 3800): void {
     const t = h('div', { class: `toast ${kind}`, role: 'status' }, msg);
+    // aynı anda tek yapay zekâ duyurusu; toplam en çok üç bildirim (ekran kapanmasın)
+    if (kind === 'ai') this.toastBox.querySelector('.toast.ai')?.remove();
     this.toastBox.append(t);
-    while (this.toastBox.children.length > 4) this.toastBox.firstChild?.remove();
+    while (this.toastBox.children.length > 3) this.toastBox.firstChild?.remove();
     setTimeout(() => {
       t.classList.add('out');
       setTimeout(() => t.remove(), 400);
@@ -403,6 +442,7 @@ export class UI {
     this.panel(
       'Duraklatıldı',
       [
+        this.modeSlot('pause-ctl'),
         h('div', { class: 'pause-list' }, this.btn('Devam Et', () => { this.closeAll(); this.handlers.resume(); }, 'btn big primary', 'pause-resume'), this.btn('Ayarlar', () => this.showSettings(), 'btn big', 'pause-settings'), this.btn('Kontroller', () => this.showControls(), 'btn big', 'pause-controls'), this.btn('Yeniden Başlat', () => this.confirmRestart(), 'btn big', 'pause-restart'), this.btn('Ana Menü', () => this.confirmMenu(), 'btn big', 'pause-menu')),
       ],
       { testid: 'pause', closable: false, onClose: () => undefined },
@@ -420,17 +460,93 @@ export class UI {
   // ================================================================ envanter ve notlar
   showInventory(): void {
     const p = this.progress;
-    const items = p.data.items.map((id) => getItem(id)).filter(Boolean);
     const cardsAll = ALL_ITEMS.filter((i) => i.card);
-    const slots = h(
-      'div',
-      { class: 'inv-items', 'data-testid': 'inv-items' },
-      items.length ? items.map((i) => h('div', { class: `inv-item ${i!.card ? 'card' : ''}`, 'data-testid': `inv-${i!.id}` }, h('span', { class: 'glyph' }, i!.glyph), h('div', null, h('b', null, i!.name), h('small', null, i!.desc)))) : h('div', { class: 'dim' }, 'Envanterde eşya yok. Bulmacaları çözerek parça kazanın.'),
-    );
     const cardRow = h('div', { class: 'inv-cards' }, ...cardsAll.map((c) => h('div', { class: `inv-card ${p.data.cardsInserted.includes(c.id) ? 'in' : p.hasItem(c.id) ? 'have' : ''}`, style: `--c:${LAB_META[c.lab!].color}` }, c.glyph, h('small', null, LAB_META[c.lab!].short))));
+    const slots = h('div', { class: 'inv-items', 'data-testid': 'inv-items' });
+    const combineMsg = h('p', { class: 'inv-combine-msg dim', 'data-testid': 'combine-msg', 'aria-live': 'polite' });
+    let selected: string | null = null;
+    const draw = () => {
+      clear(slots);
+      const items = p.data.items.map((id) => getItem(id)).filter((i): i is NonNullable<typeof i> => !!i);
+      if (!items.length) {
+        slots.append(h('div', { class: 'dim' }, 'Envanterde eşya yok. Etrafı arayın ve bulmacaları çözün.'));
+        return;
+      }
+      for (const i of items) {
+        const el = h('div', { class: `inv-item ${i.card ? 'card' : ''} ${selected === i.id ? 'selected' : ''}`, 'data-testid': `inv-${i.id}` }, h('span', { class: 'glyph' }, i.glyph), h('div', null, h('b', null, i.name), h('small', null, i.desc)));
+        if (!i.card && items.filter((x) => !x.card).length > 1) {
+          const label = selected === i.id ? 'Vazgeç' : selected ? 'Bununla birleştir' : 'Birleştir';
+          el.append(
+            this.btn(label, () => {
+              if (!selected) {
+                selected = i.id;
+                combineMsg.textContent = `${i.name} seçildi. Birleştireceğiniz ikinci eşyayı seçin.`;
+              } else if (selected === i.id) {
+                selected = null;
+                combineMsg.textContent = '';
+              } else {
+                const msg = this.handlers.combine(selected, i.id);
+                combineMsg.textContent = msg ?? 'Bu iki eşya birleşmiyor.';
+                selected = null;
+              }
+              draw();
+            }, 'btn small', `combine-${i.id}`),
+          );
+        }
+        slots.append(el);
+      }
+    };
+    draw();
     const notes = p.data.notes.map((id) => getClue(id)).filter((c): c is ClueDef => !!c);
-    const noteList = h('div', { class: 'inv-notes', 'data-testid': 'inv-notes' }, notes.length ? notes.map((c) => h('details', { class: 'clue-note' }, h('summary', null, `📄 ${c.title}`, h('small', { class: 'dim' }, ` · ${c.lab === 'final' ? 'Genel' : LAB_META[c.lab].short}`)), h('div', { class: 'clue-text', 'data-testid': `note-${c.id}` }, c.text))) : h('div', { class: 'dim' }, 'Henüz not bulmadınız. Odalardaki notları, posterleri ve ekranları inceleyin.'));
-    this.panel('Envanter ve Notlar', [h('h4', null, 'Erişim Kartları'), cardRow, h('h4', null, 'Eşyalar'), slots, h('h4', null, `Notlar (${notes.length})`), noteList], { testid: 'inventory', wide: true, onClose: () => this.handlers.closeInventory() });
+    const noteList = h('div', { class: 'inv-notes', 'data-testid': 'inv-notes' }, notes.length ? notes.map((c) => h('details', { class: 'clue-note' }, h('summary', null, `📄 ${c.title}`, h('small', { class: 'dim' }, ` · ${c.tag ?? (c.lab === 'final' ? 'Genel' : LAB_META[c.lab].short)}`)), h('div', { class: 'clue-text', 'data-testid': `note-${c.id}` }, c.text))) : h('div', { class: 'dim' }, 'Henüz not bulmadınız. Odalardaki notları, posterleri ve ekranları inceleyin.'));
+    const secrets = SECRET_IDS.filter((id) => p.hasNote(id)).length;
+    this.panel('Envanter ve Notlar', [h('h4', null, 'Erişim Kartları'), cardRow, h('h4', null, 'Eşyalar'), slots, combineMsg, h('h4', null, `Notlar (${notes.length})${secrets ? ` · Gizli kayıt ${secrets}/3` : ''}`), noteList], { testid: 'inventory', wide: true, onClose: () => this.handlers.closeInventory() });
+  }
+
+  // ================================================================ cihaz panelleri ve nesne inceleme
+  showDevice(title: string, content: HTMLElement): void {
+    this.panel(title, [content], { testid: 'device', onClose: () => this.handlers.closeOverlay() });
+  }
+
+  showInspector(title: string, hint: string, rotate: (dx: number, dy: number) => void, zoom: (d: number) => void, onClose: () => void): void {
+    const area = h('div', { class: 'inspect-area', 'data-testid': 'inspect-area' });
+    let drag: { x: number; y: number; id: number } | null = null;
+    area.addEventListener('pointerdown', (e) => {
+      drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      area.setPointerCapture(e.pointerId);
+    });
+    area.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      rotate(e.clientX - drag.x, e.clientY - drag.y);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+    });
+    const end = () => (drag = null);
+    area.addEventListener('pointerup', end);
+    area.addEventListener('pointercancel', end);
+    area.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (e.ctrlKey) zoom(e.deltaY * 0.01);
+      else rotate(-e.deltaX * 0.7, -e.deltaY * 0.7);
+    }, { passive: false });
+    const ov = h('div', { class: 'overlay inspect', 'data-testid': 'inspector', role: 'dialog', 'aria-label': title, tabindex: 0 });
+    const turn = (label: string, aria: string, dx: number, dy: number, testid: string) => {
+      const b = this.btn(label, () => rotate(dx, dy), 'btn', testid);
+      b.setAttribute('aria-label', aria);
+      return b;
+    };
+    ov.append(
+      area,
+      h('div', { class: 'inspect-head' }, h('h2', null, title), h('p', { class: 'dim' }, hint)),
+      h('div', { class: 'inspect-bar' }, turn('◀', 'Sola çevir', -72, 0, 'insp-left'), turn('▶', 'Sağa çevir', 72, 0, 'insp-right'), turn('▲', 'Yukarı çevir', 0, -72, 'insp-up'), turn('▼', 'Aşağı çevir', 0, 72, 'insp-down'), this.btn('−', () => zoom(0.15), 'btn', 'insp-zoomout'), this.btn('+', () => zoom(-0.15), 'btn', 'insp-zoomin'), this.btn('Bırak', () => this.closeTop(), 'btn primary', 'insp-close')),
+    );
+    (ov as HTMLElement & { _onClose?: () => void })._onClose = () => {
+      onClose();
+      this.handlers.closeOverlay();
+    };
+    this.root.append(ov);
+    this.panels.push(ov);
+    ov.focus({ preventScroll: true });
   }
 
   // ================================================================ not / ipucu görüntüleyici
@@ -447,7 +563,7 @@ export class UI {
   }
 
   /** Dünyadan ipucu iste: açık bulmaca için kademeli ipucu paneli. */
-  showHintPanel(def: PuzzleDef, mode: 'escape' | 'learning'): void {
+  showHintPanel(def: PuzzleDef, mode: GameMode): void {
     const p = this.progress;
     const box = h('div', { class: 'hint-panel', 'data-testid': 'hint-panel' });
     const render = () => {
@@ -456,7 +572,7 @@ export class UI {
       append(box, [h('p', { class: 'dim' }, `${def.stationName} — ${def.title}`)]);
       for (let i = 0; i < lv; i++) box.append(h('div', { class: 'hint' }, h('b', null, `İpucu ${i + 1}: `), def.hints[i]));
       const left = p.hintsLeft();
-      const more = this.btn(lv >= 3 ? 'Tüm ipuçları açıldı' : left <= 0 ? 'İpucu hakkınız bitti' : `Sonraki ipucunu aç (${lv + 1}/3)${mode === 'escape' ? ` · kalan hak: ${left}` : ''}`, () => { this.handlers.nextHintFor(def.id); render(); }, 'btn', 'hint-more');
+      const more = this.btn(lv >= 3 ? 'Tüm ipuçları açıldı' : left <= 0 ? 'İpucu hakkınız bitti' : `Sonraki ipucunu aç (${lv + 1}/3)${mode !== 'learning' ? ` · kalan hak: ${left}` : ''}`, () => { this.handlers.nextHintFor(def.id); render(); }, 'btn', 'hint-more');
       more.disabled = lv >= 3 || left <= 0;
       box.append(more);
     };
@@ -473,7 +589,7 @@ export class UI {
       opts.title ?? (r.escaped ? 'Tesisten Kaçtınız! 🎉' : 'Sonuçlar'),
       [
         stars,
-        h('div', { class: 'res-grid', 'data-testid': 'results' }, this.stat('Süre', r.timeText), this.stat('Toplam Puan', `${r.score}`, r.mode === 'escape' ? `maks. ${r.maxScore} + süre bonusu` : `maks. ${r.maxScore}`), this.stat('Çözülen', `${r.solved}/${r.totalPuzzles}`), this.stat('Yanlış Deneme', String(r.wrong)), this.stat('İpucu', String(r.hints)), r.mode === 'escape' && r.escaped ? this.stat('Süre Bonusu', `+${r.timeBonus}`) : this.stat('Mod', r.mode === 'escape' ? 'Kaçış' : 'Öğrenme')),
+        h('div', { class: 'res-grid', 'data-testid': 'results' }, this.stat('Süre', r.timeText), this.stat('Toplam Puan', `${r.score}`, r.mode !== 'learning' ? `maks. ${r.maxScore} + süre bonusu` : `maks. ${r.maxScore}`), this.stat('Çözülen', `${r.solved}/${r.totalPuzzles}`), this.stat('Yanlış Deneme', String(r.wrong)), this.stat('İpucu', String(r.hints)), r.mode !== 'learning' && r.escaped ? this.stat('Süre Bonusu', `+${r.timeBonus}`) : this.stat('Mod', MODE_NAMES[r.mode])),
         h('h4', null, 'Bölüm Performansı'),
         h('div', { class: 'perf', 'data-testid': 'perf' }, ...rows),
         review,
@@ -489,7 +605,7 @@ export class UI {
   }
 
   showGameOver(onRetry: () => void, onLearn: () => void, onMenu: () => void, summary: string): void {
-    this.panel('Süre Doldu!', [h('p', null, 'Kaçış süresi bitti ve tesis kilitli kaldı. Ama öğrendikleriniz sizinle.'), h('p', { class: 'dim' }, summary), h('div', { class: 'row center wrap' }, this.btn('Baştan Dene (Kaçış Modu)', onRetry, 'btn primary', 'go-retry'), this.btn('Öğrenme Modunda Devam Et', onLearn, 'btn', 'go-learn'), this.btn('Ana Menü', onMenu, 'btn ghost', 'go-menu'))], { testid: 'gameover', closable: false, nokey: true });
+    this.panel('Süre Doldu!', [h('p', null, 'Kaçış süresi bitti ve tesis kilitli kaldı. Ama öğrendikleriniz sizinle.'), h('p', { class: 'dim' }, summary), h('div', { class: 'row center wrap' }, this.btn('Baştan Dene', onRetry, 'btn primary', 'go-retry'), this.btn('Öğrenme Modunda Devam Et', onLearn, 'btn', 'go-learn'), this.btn('Ana Menü', onMenu, 'btn ghost', 'go-menu'))], { testid: 'gameover', closable: false, nokey: true });
   }
 
   /** Dünyadaki bir bulmaca engeli için kısa bilgilendirme. */

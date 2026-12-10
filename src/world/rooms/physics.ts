@@ -6,6 +6,7 @@ import { anchor, anim, box, cyl, dynScreen, glowSprite, instanced, particles, pr
 import { bench, ceilingDetail, noteSheet, poster, terminal, tween, wallSign, crate, pipeRun, floorDecal } from '../props';
 import { addClue, addProp, addStation } from '../stations';
 import { buildLabShell } from './common';
+import { drawerDesk } from '../furniture';
 import type { RoomRuntime } from '../World';
 
 const AMBER = 0xffb02e;
@@ -406,6 +407,9 @@ export function buildPhysics(ctx: BuildCtx): RoomRuntime {
   pipeRun(ctx, new THREE.Vector3(18.4, 0.3, -9.5), new THREE.Vector3(18.4, 4.5, -9.5), 0.2, metal(0x8c7a46, 0.4));
   pipeRun(ctx, new THREE.Vector3(39.5, 0.3, 9.5), new THREE.Vector3(39.5, 4.5, 9.5), 0.22, metal(0x8c7a46, 0.4));
   tube(g, [new THREE.Vector3(18.5, 4.2, -9.4), new THREE.Vector3(21, 4.4, -9.4), new THREE.Vector3(24, 4.0, -9.4)], 0.05, darkMetal());
+  // alet çekmecesi: UV fenerinin yedek pili (Servis Kanadı zinciri)
+  drawerDesk(ctx, { id: 'drawer_physics', name: 'Alet Çekmecesi', x: 21.6, z: 9.45, ry: Math.PI, loot: { flag: 'loot_battery', items: ['item_battery'], label: '9 V pil' } });
+  wallSign(g, 'ALET ÇEKMECESİ', 'Yedek pil ve sigorta', 21.6, 1.75, 9.72, Math.PI, '#ffb02e', 1.5, 0.4);
   crate(ctx, 38.5, 8.8, 0.9, 0.2, 0x5a5444);
   crate(ctx, 37.4, 9.0, 0.6, 0.5, 0x5a5444);
   crate(ctx, 19.2, -9.0, 0.8, 0.4, 0x5a5444);

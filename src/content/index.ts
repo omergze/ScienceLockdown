@@ -5,11 +5,12 @@ import { PHYSICS_CLUES, PHYSICS_ITEMS, PHYSICS_PUZZLES } from './physics';
 import { BIOLOGY_CLUES, BIOLOGY_ITEMS, BIOLOGY_PUZZLES } from './biology';
 import { CHEMISTRY_CLUES, CHEMISTRY_ITEMS, CHEMISTRY_PUZZLES } from './chemistry';
 import { FINAL_CLUES, FINAL_PUZZLES } from './final';
+import { FACILITY_CLUES, FACILITY_ITEMS } from './facility';
 
 export const LAB_PUZZLES: PuzzleDef[] = [...MATH_PUZZLES, ...PHYSICS_PUZZLES, ...BIOLOGY_PUZZLES, ...CHEMISTRY_PUZZLES];
 export const ALL_PUZZLES: PuzzleDef[] = [...LAB_PUZZLES, ...FINAL_PUZZLES];
-export const ALL_ITEMS: ItemDef[] = [...MATH_ITEMS, ...PHYSICS_ITEMS, ...BIOLOGY_ITEMS, ...CHEMISTRY_ITEMS];
-export const ALL_CLUES: ClueDef[] = [...MATH_CLUES, ...PHYSICS_CLUES, ...BIOLOGY_CLUES, ...CHEMISTRY_CLUES, ...FINAL_CLUES];
+export const ALL_ITEMS: ItemDef[] = [...MATH_ITEMS, ...PHYSICS_ITEMS, ...BIOLOGY_ITEMS, ...CHEMISTRY_ITEMS, ...FACILITY_ITEMS];
+export const ALL_CLUES: ClueDef[] = [...MATH_CLUES, ...PHYSICS_CLUES, ...BIOLOGY_CLUES, ...CHEMISTRY_CLUES, ...FINAL_CLUES, ...FACILITY_CLUES];
 
 const puzzleMap = new Map(ALL_PUZZLES.map((p) => [p.id, p]));
 const itemMap = new Map(ALL_ITEMS.map((i) => [i.id, i]));

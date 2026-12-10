@@ -339,6 +339,56 @@ export function leafTexture(c1: string, c2: string): THREE.CanvasTexture {
   );
 }
 
+/** Yüzey desenindeki koyu derzleri girinti sayarak normal haritası üretir (ek dosya indirmeden kabartma). */
+export function normalFrom(source: THREE.CanvasTexture, strength = 2): THREE.CanvasTexture {
+  return cached(`normal:${source.uuid}:${strength}`, () => {
+    const S = 256;
+    const t = make(
+      S,
+      S,
+      (g) => {
+        g.drawImage(source.image as HTMLCanvasElement, 0, 0, S, S);
+        const src = g.getImageData(0, 0, S, S).data;
+        const out = g.createImageData(S, S);
+        const at = (x: number, y: number) => {
+          const i = (((y + S) % S) * S + ((x + S) % S)) * 4;
+          return (src[i] * 0.3 + src[i + 1] * 0.59 + src[i + 2] * 0.11) / 255;
+        };
+        for (let y = 0; y < S; y++)
+          for (let x = 0; x < S; x++) {
+            const nx = -(at(x + 1, y) - at(x - 1, y)) * strength;
+            const ny = -(at(x, y - 1) - at(x, y + 1)) * strength;
+            const len = Math.hypot(nx, ny, 1);
+            const i = (y * S + x) * 4;
+            out.data[i] = ((nx / len) * 0.5 + 0.5) * 255;
+            out.data[i + 1] = ((ny / len) * 0.5 + 0.5) * 255;
+            out.data[i + 2] = ((1 / len) * 0.5 + 0.5) * 255;
+            out.data[i + 3] = 255;
+          }
+        g.putImageData(out, 0, 0);
+      },
+      undefined,
+      false,
+    );
+    t.repeat.copy(source.repeat);
+    return t;
+  });
+}
+
+/** Köşe ve temas karartması: 'edge' bir kenardan solan şerit, 'blob' yumuşak daire. */
+export function shade(kind: 'edge' | 'blob'): THREE.CanvasTexture {
+  return cached(`shade:${kind}`, () =>
+    make(64, 64, (g, w, h) => {
+      const gr = kind === 'edge' ? g.createLinearGradient(0, 0, 0, h) : g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, 'rgba(0,0,0,0.62)');
+      gr.addColorStop(kind === 'edge' ? 0.35 : 0.55, 'rgba(0,0,0,0.3)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+    }),
+  );
+}
+
 export function disposeTextures(): void {
   for (const t of cache.values()) t.dispose();
   cache.clear();

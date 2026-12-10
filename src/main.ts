@@ -28,7 +28,7 @@ if (!host || !ui) {
   showFatal('Bu tarayıcı WebGL desteklemiyor veya devre dışı. Güncel bir tarayıcı (Chrome, Edge, Firefox, Safari) ile deneyin.');
 } else {
   try {
-    const game = new Game(host, ui, { quality: params.get('q') ?? undefined, test: params.get('test') === '1' });
+    const game = new Game(host, ui, { quality: params.get('q') ?? undefined, test: params.get('test') === '1', control: params.get('ctl') ?? undefined });
     boot?.classList.add('hidden');
     (window as unknown as { __game?: Game }).__game = params.get('test') === '1' ? game : undefined;
   } catch (e) {

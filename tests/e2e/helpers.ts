@@ -14,7 +14,7 @@ import { vennRegion } from '../../src/puzzles/logic/math';
 export type SLState = { state: string; room: string };
 
 /** Sayfayı test kancalarıyla açar. */
-export async function openGame(page: Page, query = 'test=1&q=low'): Promise<void> {
+export async function openGame(page: Page, query = 'test=1&q=low&ctl=fps'): Promise<void> {
   await page.goto(`/?${query}`);
   await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 60_000 });
 }

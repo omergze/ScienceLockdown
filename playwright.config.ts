@@ -1,6 +1,13 @@
-import { defineConfig, devices } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { chromium, defineConfig, devices } from '@playwright/test';
 
-const swiftshader = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'];
+// macOS'ta GPU (Metal) kullanılır; diğer sistemlerde yazılım çizimi (SwiftShader).
+const gl =
+  process.platform === 'darwin'
+    ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']
+    : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'];
+// Playwright'ın kendi Chromium'u kurulu değilse sistemdeki Google Chrome kullanılır.
+const browser = existsSync(chromium.executablePath()) ? {} : { channel: 'chrome' };
 const PORT = 4173;
 
 export default defineConfig({
@@ -16,15 +23,15 @@ export default defineConfig({
     trace: 'off',
     video: 'off',
     screenshot: 'off',
-    launchOptions: { args: swiftshader },
+    launchOptions: { args: gl }, ...browser,
     viewport: { width: 1280, height: 720 },
   },
   projects: [
-    { name: 'desktop', testIgnore: /tablet\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, launchOptions: { args: swiftshader } } },
+    { name: 'desktop', testIgnore: /tablet\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, launchOptions: { args: gl }, ...browser } },
     {
       name: 'tablet',
       testMatch: /tablet\.spec\.ts/,
-      use: { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false, userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1', launchOptions: { args: swiftshader } },
+      use: { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: false, userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1', launchOptions: { args: gl }, ...browser },
     },
   ],
   webServer: {
