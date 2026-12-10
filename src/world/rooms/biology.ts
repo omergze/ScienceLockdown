@@ -273,8 +273,9 @@ export function buildBiology(ctx: BuildCtx): RoomRuntime {
   draw5('locked');
   box(g, 1.0, 0.65, 0.06, darkMetal(), -2.7, 1.55, 29.68);
   addStation(ctx, 'b5', [proxy(g, 1.4, 1.5, 2.4, -2.7, 1.3, 27.8)], { lamp: [-2.7, 2.2, 29.6], onState: (s) => draw5(s) });
-  noteSheet(g, -2.5, 0.99, 26.9, -0.2);
-  addClue(ctx, 'b_c_micro', 'Mikroskop Kullanım Kartı', [proxy(g, 0.5, 0.4, 0.5, -2.5, 1.05, 26.9)]);
+  const micTex = TEX.board(['Büyütme = oküler × objektif', 'Oküler 10×; objektif 4×-100×', 'Önce küçük büyütme, sonra ince ayar', 'Bitki: duvar+kloroplast · Bakteri: çekirdek yok'], { title: 'MİKROSKOP KARTI', accent: GREEN_CSS, w: 768, h: 512, font: 34, bg: '#0c1a12' });
+  poster(g, micTex, 2.2, 1.45, -1.28, 2.2, 25.4, -Math.PI / 2);
+  addClue(ctx, 'b_c_micro', 'Mikroskop Kullanım Kartı', [proxy(g, 0.4, 1.55, 2.3, -1.4, 2.2, 25.4)]);
 
   // ---------- dekor: hidroponik raf, dolap, petri ----------
   for (let i = 0; i < 3; i++) {

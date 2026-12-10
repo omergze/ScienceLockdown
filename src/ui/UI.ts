@@ -216,8 +216,8 @@ export class UI {
 
   // ================================================================ ayarlar
   showSettings(): void {
-    const s = this.settings;
-    const apply = () => this.handlers.settingsChanged({ ...this.settings });
+    const s: Settings = { ...this.settings }; // panel'e özel çalışma kopyası (Game her değişiklikte yeni nesne üretir)
+    const apply = () => this.handlers.settingsChanged({ ...s });
     const slider = (label: string, key: 'master' | 'music' | 'sfx' | 'renderScale' | 'sensitivity' | 'fov', min: number, max: number, step: number, fmt: (v: number) => string, testid: string) => {
       const out = h('output', null, fmt(s[key]));
       const input = h('input', { type: 'range', min, max, step, value: s[key], 'data-testid': testid, 'aria-label': label }) as HTMLInputElement;

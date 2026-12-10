@@ -123,13 +123,19 @@ export class Game {
       onPause: () => this.pause(),
     });
     window.addEventListener('resize', () => this.onResize());
-    window.addEventListener('keydown', (e) => {
-      if ((e.code === 'Tab' || e.code === 'KeyI') && this.invOpen) {
-        e.preventDefault();
-        this.ui.closeTop();
-      } else if (e.code === 'Tab' && this.state !== 'playing') e.preventDefault();
-      this.unlockAudio();
-    });
+    // Yakalama aşamasında çalışır: envanter açıkken Tab/I yalnızca kapatır (girdi yöneticisi yeniden açmasın).
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        this.unlockAudio();
+        if ((e.code === 'Tab' || e.code === 'KeyI') && this.invOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.ui.closeTop();
+        } else if (e.code === 'Tab' && this.state !== 'playing') e.preventDefault();
+      },
+      true,
+    );
     window.addEventListener('pointerdown', () => this.unlockAudio(), { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'playing') this.pause();

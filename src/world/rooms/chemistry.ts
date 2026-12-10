@@ -315,8 +315,8 @@ export function buildChemistry(ctx: BuildCtx): RoomRuntime {
   poster(g, idTex, 2.2, 1.1, 18.72, 2.7, 24.5, -Math.PI / 2);
   addClue(ctx, 'c_c_ident', 'Tanıma Makinesi Kılavuzu', [proxy(g, 0.4, 1.2, 2.3, 18.6, 2.7, 24.5)]);
   const ptNote = TEX.board(['Periyot = katman sayısı', 'A grubu = değerlik e⁻', '1A alkali · 2A t. alkali', '7A halojen · 8A soygaz'], { title: 'PERİYODİK SİSTEM NOTU', accent: PURPLE_CSS, w: 768, h: 512, font: 36, bg: '#150f22' });
-  poster(g, ptNote, 2.2, 1.45, 15.4, 2.3, 12.28, 0);
-  addClue(ctx, 'c_c_table', 'Periyodik Sistem Notu', [proxy(g, 2.3, 1.55, 0.4, 15.4, 2.3, 12.4)]);
+  poster(g, ptNote, 2.2, 1.45, 17.7, 2.3, 12.28, 0);
+  addClue(ctx, 'c_c_table', 'Periyodik Sistem Notu', [proxy(g, 2.3, 1.55, 0.4, 17.7, 2.3, 12.4)]);
 
   // ---------- dekor: laboratuvar adası, çeker ocak, raflar ----------
   bench(ctx, 9.2, 24.8, 3.2, 1.1, PURPLE, 0);

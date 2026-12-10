@@ -33,7 +33,8 @@ export const sortUI: PuzzleUI = (root, ctx) => {
         render();
       };
       el.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('.card')) return;
+        // Kart seçiliyken kutunun içindeki bir karta dokunmak da kutuya bırakır
+        if (!selected && (e.target as HTMLElement).closest('.card')) return;
         drop();
       });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drop(); } });
@@ -58,6 +59,7 @@ export const sortUI: PuzzleUI = (root, ctx) => {
         'data-id': i.id,
         'data-testid': `card-${i.id}`,
         onclick: (e: Event) => {
+          if (placed.has(i.id) && selected) return; // olay kutuya yükselir ve seçili kartı bırakır
           e.stopPropagation();
           ctx.sfx('click');
           if (placed.has(i.id)) {

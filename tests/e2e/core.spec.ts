@@ -5,16 +5,16 @@ test.describe('Hareket, çarpışma ve erişim kontrolü', () => {
   test('WASD ile yürünür; kapalı kapı duvar gibi geçilemez', async ({ page }) => {
     await startNewGame(page);
     const p0 = await page.evaluate(() => (window as any).__SL.pos());
+    // Yazılım (SwiftShader) çizimi yavaş olduğundan sabit süre yerine konum ilerleyene kadar tuşu basılı tut
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(900);
+    await expect.poll(() => page.evaluate(() => (window as any).__SL.pos().z), { timeout: 30_000 }).toBeLessThan(p0.z - 0.8); // kuzeye (−Z) yürüdü
     await page.keyboard.up('KeyW');
-    const p1 = await page.evaluate(() => (window as any).__SL.pos());
-    expect(p1.z).toBeLessThan(p0.z - 0.8); // kuzeye (−Z) yürüdü
-    // kapalı Kontrol Odası kapısına doğru uzun süre yürü
+    // kapalı Kontrol Odası kapısına doğru yürü
     await page.evaluate(() => (window as any).__SL.teleport(0, -3.5, 0));
     await page.keyboard.down('KeyW');
     await page.keyboard.down('ShiftLeft');
-    await page.waitForTimeout(2500);
+    await expect.poll(() => page.evaluate(() => (window as any).__SL.pos().z), { timeout: 30_000 }).toBeLessThan(-4.8);
+    await page.waitForTimeout(2500); // kapıya dayanıp zorla
     await page.keyboard.up('ShiftLeft');
     await page.keyboard.up('KeyW');
     const p2 = await page.evaluate(() => (window as any).__SL.pos());
@@ -229,11 +229,14 @@ test.describe('Oyun modları', () => {
     await page.keyboard.press('Escape');
     await waitState(page, 'playing');
     await expect(page.getByTestId('hud-hints')).toContainText('11');
-    // ipucu bütçesini bitir
-    await page.evaluate(() => { (window as any).__SL.progress.data.hintsSpent = 12; });
     await openStation(page, 'm1');
     await expect(page.getByTestId('pz-hint-btn')).toContainText('2/3');
-    await page.getByTestId('pz-hint-btn').click({ trial: true }).catch(() => undefined);
+    await page.keyboard.press('Escape');
+    await waitState(page, 'playing');
+    // ipucu bütçesini bitir: düğme devre dışı kalır
+    await page.evaluate(() => { (window as any).__SL.progress.data.hintsSpent = 12; });
+    await openStation(page, 'm1');
+    await expect(page.getByTestId('pz-hint-btn')).toContainText('bitti');
     await expect(page.getByTestId('pz-hint-btn')).toBeDisabled();
   });
 
