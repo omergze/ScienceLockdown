@@ -1,0 +1,39 @@
+import { test, expect } from '@playwright/test';
+import { openGame } from './helpers';
+
+test('ayarlar değiştirilir, anında uygulanır ve yeniden yüklemede kalıcıdır', async ({ page }) => {
+  await openGame(page);
+  await page.getByTestId('menu-settings').click();
+  await page.getByTestId('set-quality').selectOption('medium');
+  await page.getByTestId('set-mute').check();
+  await page.getByTestId('set-reduced').check();
+  await page.getByTestId('set-invert').check();
+  await page.getByTestId('set-master').fill('0.3');
+  await page.getByTestId('set-sens').fill('1.7');
+  await page.getByTestId('set-touch').selectOption('on');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('sciencelockdown.settings.v1')!));
+  expect(stored.quality).toBe('medium');
+  expect(stored.muted).toBe(true);
+  expect(stored.reducedMotion).toBe(true);
+  expect(stored.invertY).toBe(true);
+  expect(stored.master).toBeCloseTo(0.3, 2);
+  expect(stored.sensitivity).toBeCloseTo(1.7, 1);
+  expect(stored.touch).toBe('on');
+  await expect(page.locator('html')).toHaveClass(/reduced-motion/);
+  // yeniden yükle (q parametresi olmadan, kayıtlı ayar kullanılsın)
+  await page.goto('/?test=1');
+  await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId('menu-settings').click();
+  await expect(page.getByTestId('set-quality')).toHaveValue('medium');
+  await expect(page.getByTestId('set-mute')).toBeChecked();
+  await expect(page.getByTestId('set-touch')).toHaveValue('on');
+});
+
+test('bozuk ayar kaydı varsayılanlara döner', async ({ page }) => {
+  await page.goto('/?test=1&q=low');
+  await page.evaluate(() => localStorage.setItem('sciencelockdown.settings.v1', '{bozuk json'));
+  await page.reload();
+  await expect(page.getByTestId('main-menu')).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId('menu-settings').click();
+  await expect(page.getByTestId('set-master')).toHaveValue('0.8');
+});

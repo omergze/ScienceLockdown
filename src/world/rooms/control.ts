@@ -7,6 +7,7 @@ import { Door } from '../doors';
 import { anchor, anim, box, cyl, dynScreen, glowSprite, instanced, particles, proxy, sphGeo, torusGeo, boxGeo, type BuildCtx } from '../kit';
 import { ceilingDetail, pipeRun, terminal, wallSign } from '../props';
 import { addClue } from '../stations';
+import { FINAL_CHALLENGES } from '../../content/final';
 import { buildLabShell } from './common';
 import type { RoomRuntime } from '../World';
 
@@ -152,7 +153,8 @@ export function buildControl(ctx: BuildCtx): RoomRuntime {
       c.fillText(open ? 'KİLİT AÇIK ✓' : n >= 4 ? 'PROTOKOLLER HAZIR' : `KARTLAR: ${n}/4`, w / 2, 130);
       c.font = '20px monospace';
       c.fillStyle = '#c8b0aa';
-      c.fillText(n >= 4 ? '[E] başlat' : 'Dört kartı yerleştirin', w / 2, 190);
+      const code = FINAL_CHALLENGES.map((ch) => (ctx.progress.isDone(ch.id) ? String(ch.digit) : '_')).join(' ');
+      c.fillText(n >= 4 && !open ? `KOD: ${code}   [E]` : open ? 'Çıkış serbest' : 'Dört kartı yerleştirin', w / 2, 190);
     });
   drawTerm();
   ctx.interact.register({

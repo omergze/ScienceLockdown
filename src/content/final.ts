@@ -11,6 +11,7 @@ export interface FinalChallenge {
   subjects: string;
   story: string;
   digit: number;
+  question: string;
   hints: [string, string, string];
   explanation: string;
 }
@@ -22,6 +23,7 @@ export const FINAL_CHALLENGES: FinalChallenge[] = [
     subjects: 'Matematik + Fizik',
     story: 'Soğutma tünelinde bir araç, sayı doğrusu gibi uzanan rayda ilerliyor. Araç A(−3) noktasından B(5) noktasına gidiyor, sonra C(1) noktasına geri dönüyor.',
     digit: 4,
+    question: 'Yer değiştirmenin büyüklüğü kaç metredir? (Protokol rakamı)',
     hints: ['Mutlak değer iki konum arasındaki uzaklığı verir: |x₂ − x₁|.', 'Yol: |5 − (−3)| + |1 − 5| = 8 + 4. Yer değiştirme ise son konum − ilk konumdur.', 'Yol = 12 m, yer değiştirmenin büyüklüğü |1 − (−3)| = 4 m. Rakam: 4.'],
     explanation: 'Yol = |5−(−3)| + |1−5| = 8 + 4 = 12 m. Yer değiştirme = x_son − x_ilk = 1 − (−3) = +4 m; büyüklüğü 4 m. Protokol rakamı yer değiştirmenin büyüklüğüdür: 4.',
   },
@@ -31,6 +33,7 @@ export const FINAL_CHALLENGES: FinalChallenge[] = [
     subjects: 'Biyoloji + Kimya',
     story: 'Reaktördeki enzim, 6 glikoz monomerini bir polisakkarit zincirinde birleştiriyor. Her su molekülü iki hidrojen ve bir oksijen atomu içerir.',
     digit: 5,
+    question: 'Zincir oluşurken açığa çıkan toplam su molekülü sayısı kaçtır? (Protokol rakamı)',
     hints: ['n monomerli doğrusal zincirde n − 1 bağ kurulur.', 'Her bağ kurulurken bir H₂O açığa çıkar: 6 monomer için 5 bağ vardır.', 'Açığa çıkan su sayısı 5. Toplam hidrojen atomu = 5 × 2 = 10. Rakam: 5 (su sayısı).'],
     explanation: '6 monomer → 5 bağ → 5 H₂O açığa çıkar. Bu sularda toplam 10 hidrojen ve 5 oksijen atomu vardır. Protokol rakamı su molekülü sayısıdır: 5.',
   },
@@ -40,6 +43,7 @@ export const FINAL_CHALLENGES: FinalChallenge[] = [
     subjects: 'Fizik + Kimya',
     story: 'Kapıyı iki dik kuvvet zorluyor: 6 N doğuya, 8 N kuzeye. Bileşke kuvvetin newton cinsinden değeri, periyodik tabloda bir elementin atom numarasıdır.',
     digit: 8,
+    question: 'Bileşke kuvvetin newton cinsinden değeri atom numarası olan elementin değerlik elektron sayısı kaçtır? (Protokol rakamı)',
     hints: ['Dik kuvvetlerin bileşkesi Pisagor teoremiyle bulunur.', 'R = √(6² + 8²) = 10 N. Atom numarası 10 olan elementin periyodik tablodaki yerini bulun.', 'Z = 10 → neon (Ne), 8A grubu soygaz. Değerlik elektron sayısı 8. Rakam: 8.'],
     explanation: 'R = √(6² + 8²) = 10 N. Atom numarası 10 olan element neondur (Ne): elektron dizilimi 2, 8; son katmanda 8 elektron (değerlik) vardır. Protokol rakamı değerlik elektron sayısıdır: 8.',
   },
@@ -49,6 +53,7 @@ export const FINAL_CHALLENGES: FinalChallenge[] = [
     subjects: 'Matematik + Biyoloji',
     story: 'Tankta tek bir bakteri vardır. Bakteri her 30 dakikada bir ikiye bölünüyor. Üç saat sonra hücre sayısı 2ⁿ biçiminde yazılacaktır.',
     digit: 6,
+    question: '3 saat sonra hücre sayısı 2ⁿ ise n kaçtır? (Protokol rakamı)',
     hints: ['3 saatte kaç tane 30 dakikalık süre vardır?', '3 saat = 180 dakika = 6 bölünme; her bölünmede sayı iki katına çıkar.', 'Hücre sayısı 2⁶ = 64 olur. Üs n = 6. Rakam: 6.'],
     explanation: '3 saat = 6 adet 30 dakika, yani 6 bölünme. Hücre sayısı 1·2⁶ = 64 olur. Protokol rakamı üsdür: 6.',
   },

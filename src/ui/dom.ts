@@ -1,4 +1,4 @@
-type Child = Node | string | number | null | undefined | false;
+type Child = Node | string | number | null | undefined | false | Child[];
 type Attrs = Record<string, string | number | boolean | EventListener | null | undefined>;
 
 /** Küçük DOM yardımcı fonksiyonu. */
@@ -21,6 +21,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs | 
 export function append(el: Element, children: Child[]): void {
   for (const c of children) {
     if (c === null || c === undefined || c === false) continue;
+    if (Array.isArray(c)) {
+      append(el, c);
+      continue;
+    }
     el.append(c instanceof Node ? c : document.createTextNode(String(c)));
   }
 }

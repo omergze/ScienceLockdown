@@ -1,0 +1,89 @@
+import { test, expect } from '@playwright/test';
+import { ALL_PUZZLES, LAB_PUZZLES } from '../../src/content';
+import { LAB_META, LAB_ORDER } from '../../src/core/types';
+import { SOLVERS, finishPuzzle, interact, openStation, progress, readClues, startNewGame, waitState } from './helpers';
+
+/**
+ * Baştan sona tam oyun: Kaçış Modu, gerçek etkileşimler (klavye E, tıklamalar).
+ * Yardımcı olarak yalnızca oyuncuyu bir etkileşim nesnesinin önüne yerleştiren test kancası kullanılır
+ * (bkz. QA_REPORT.md "Sınırlamalar").
+ */
+test('tam oyun: 4 laboratuvar, kartlar, final protokolleri, kaçış ve sonuç ekranı', async ({ page }) => {
+  test.setTimeout(35 * 60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await startNewGame(page, 'escape');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'docs/screenshots/04-hub.png' });
+
+  for (const lab of LAB_ORDER) {
+    await interact(page, `door_${lab}`);
+    await expect.poll(async () => (await progress(page)).doors).toContain(`door_${lab}`);
+    await page.waitForTimeout(2600); // kapı animasyonu
+    await page.evaluate((l) => (window as any).__SL.spawn(l), lab);
+    await expect.poll(() => page.evaluate(() => (window as any).__SL.room)).toBe(lab);
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `docs/screenshots/05-lab-${lab}.png` });
+    for (const p of LAB_PUZZLES.filter((x) => x.lab === lab).sort((a, b) => a.order - b.order)) {
+      await readClues(page, p.clues.filter((c) => !c.startsWith('h_')));
+      await openStation(page, p.id);
+      await page.waitForTimeout(250);
+      await page.screenshot({ path: `docs/screenshots/puzzles/${p.id}.png` });
+      await SOLVERS[p.id](page);
+      await finishPuzzle(page);
+      expect((await progress(page)).stats[p.id].done).toBe(true);
+    }
+    expect((await progress(page)).items).toContain(LAB_META[lab].cardId);
+    await page.evaluate(() => (window as any).__SL.spawn('hub'));
+  }
+
+  // Kontrol odası
+  await interact(page, 'door_control');
+  await expect.poll(async () => (await progress(page)).doors).toContain('door_control');
+  await page.waitForTimeout(2600);
+  await page.evaluate(() => (window as any).__SL.spawn('control'));
+  await expect.poll(() => page.evaluate(() => (window as any).__SL.room)).toBe('control');
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: 'docs/screenshots/06-control-room-locked.png' });
+  await expect(page.getByTestId('hud-objective')).toContainText('yuvalara');
+  for (const lab of LAB_ORDER) await interact(page, `slot_${lab}`).then(() => page.waitForTimeout(200));
+  expect((await progress(page)).cards.length).toBe(4);
+  await expect(page.getByTestId('hud-objective')).toContainText('terminal');
+
+  for (const id of ['f1', 'f2', 'f3', 'f4', 'f5']) {
+    await interact(page, 'final_terminal');
+    await expect(page.getByTestId('puzzle-modal')).toBeVisible();
+    await waitState(page, 'puzzle');
+    await page.screenshot({ path: `docs/screenshots/puzzles/${id}.png` });
+    await SOLVERS[id](page);
+    await finishPuzzle(page);
+    expect((await progress(page)).stats[id].done).toBe(true);
+  }
+  expect((await progress(page)).finalOpen).toBe(true);
+  // kinematik: kapı açılır, ışıklar normale döner
+  await waitState(page, 'cinematic').catch(() => undefined);
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: 'docs/screenshots/07-control-room-open.png' });
+  await waitState(page, 'playing');
+  await expect(page.getByTestId('hud-objective')).toContainText('kapı');
+
+  // kapıdan çık
+  await page.evaluate(() => (window as any).__SL.teleport(0, -28, 0));
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('ShiftLeft');
+  await expect(page.getByTestId('ending')).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.up('ShiftLeft');
+  await page.keyboard.up('KeyW');
+  await page.screenshot({ path: 'docs/screenshots/08-ending.png' });
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Space');
+  await expect(page.getByTestId('results-panel')).toBeVisible();
+  await page.screenshot({ path: 'docs/screenshots/09-results.png' });
+  await expect(page.getByTestId('stars')).toBeVisible();
+  await expect(page.getByTestId('perf')).toContainText('Matematik');
+  const pr = await progress(page);
+  expect(pr.escaped).toBe(true);
+  expect(Object.values(pr.stats).filter((s: any) => s.done).length).toBe(ALL_PUZZLES.length);
+  // kayıt kaçıştan sonra temizlenir
+  expect(await page.evaluate(() => localStorage.getItem('sciencelockdown.save.v1'))).toBeNull();
+  expect(errors).toEqual([]);
+});

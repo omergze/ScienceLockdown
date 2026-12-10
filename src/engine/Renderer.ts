@@ -62,7 +62,7 @@ export class GameRenderer {
     this.renderer = new THREE.WebGLRenderer({ antialias: this.quality.antialias, powerPreference: 'high-performance', alpha: false, stencil: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.2;
     this.renderer.domElement.className = 'game-canvas';
     this.renderer.domElement.tabIndex = -1;
     host.appendChild(this.renderer.domElement);
@@ -74,7 +74,7 @@ export class GameRenderer {
     this.scene.fog = new THREE.FogExp2(0x0e1218, 0.018);
     this.scene.background = new THREE.Color(0x05070a);
 
-    this.hemi = new THREE.HemisphereLight(0x8090a8, 0x181a20, 0.75);
+    this.hemi = new THREE.HemisphereLight(0x8090a8, 0x242830, 1.15);
     this.scene.add(this.hemi);
 
     this.key = new THREE.SpotLight(0xffffff, 120, 40, 1.15, 0.7, 1.4);
